@@ -481,13 +481,33 @@ try {
             await partialPage.locator('#ded-suspect').selectOption('housekeeper');
             await partialPage.locator('#ded-motive').selectOption('love');
             await partialPage.locator('#ded-weapon').selectOption('sedative');
+            await partialPage.evaluate(() => {
+                const bus = window.app?.eventController?.events;
+                if (!bus?.on) throw new Error('Visual smoke could not subscribe to ending events');
+                window.__partialEndingTrace = { solved: null, ending: null, modal: null };
+                bus.on('case:solved', data => { window.__partialEndingTrace.solved = data?.caseId || null; });
+                bus.on('ending:determined', data => {
+                    window.__partialEndingTrace.ending = {
+                        caseId: data?.caseId || null,
+                        endingId: data?.ending?.id || null,
+                        condition: data?.ending?.condition || null,
+                        title: data?.ending?.title || null
+                    };
+                });
+                bus.on('modal:show', data => {
+                    if (String(data?.body || '').includes('ending-report')) {
+                        window.__partialEndingTrace.modal = { title: data?.title || null, body: data?.body || '' };
+                    }
+                });
+            });
             await partialPage.locator('#btn-deduction-submit').click();
             await partialPage.locator('#deduction-feedback').getByText('ВСЁ ВЕРНО', { exact: false }).waitFor();
-            await partialPage.waitForFunction(() =>
-                window.app?.caseManager?.caseState === 'solved' &&
-                document.querySelector('#universal-modal.show .ending-report--partial'),
-            { timeout: 15000 });
-            await partialPage.locator('#universal-modal.show .ending-report--partial').waitFor();
+            await partialPage.waitForFunction(() => window.app?.caseManager?.caseState === 'solved', null, { timeout: 10000 });
+            const endingTrace = await partialPage.evaluate(() => window.__partialEndingTrace);
+            if (endingTrace.ending?.endingId !== 'case-001-partial') {
+                throw new Error('Partial route selected an unexpected ending: ' + JSON.stringify(endingTrace));
+            }
+            await partialPage.locator('#universal-modal.show .ending-report--partial').waitFor({ timeout: 10000 });
             await partialPage.screenshot({
                 path: `${output}/${name}-case-one-partial-ending.png`,
                 fullPage: true
