@@ -42,7 +42,7 @@ test("separate replays of one case keep distinct ending records and count one un
     assert.equal(tracker.stats.casesHistory.length, 2);
     assert.equal(tracker.stats.totalSolvedRuns, 2);
     assert.equal(tracker.stats.totalCasesSolved, 1);
-    assert.deepEqual(tracker.stats.solvedCaseIds, ["case-001"]);
+    assert.equal(Array.from(tracker.stats.solvedCaseIds).join(","), "case-001");
     assert.equal(tracker.stats.casesHistory[0].hintsUsed, 1);
     assert.equal(tracker.stats.casesHistory[1].attempts, 1);
     assert.equal(emitted.filter(([name]) => name === "stats:updated").length, 2);
@@ -83,7 +83,7 @@ test("save and restore preserve replay history and the currently active run", ()
 
     restored.caseSolved(caseData, "case-001:run-2", { id: "ending-b", title: "Итог B" });
     assert.equal(restored.stats.casesHistory.length, 2);
-    assert.deepEqual(restored.stats.casesHistory.map(record => record.endingId), ["ending-a", "ending-b"]);
+    assert.deepEqual(Array.from(restored.stats.casesHistory, record => record.endingId), ["ending-a", "ending-b"]);
 });
 
 test("failed and solved replays are kept as separate outcomes", () => {
@@ -97,7 +97,7 @@ test("failed and solved replays are kept as separate outcomes", () => {
     tracker.caseSolved(caseData, "case-002:run-solved", { id: "ending-perfect", title: "Полное раскрытие" });
 
     assert.deepEqual(
-        tracker.stats.casesHistory.map(record => [record.runId, record.result, record.endingId || null]),
+        Array.from(tracker.stats.casesHistory, record => [record.runId, record.result, record.endingId || null]),
         [
             ["case-002:run-failed", "failed", null],
             ["case-002:run-solved", "solved", "ending-perfect"]
