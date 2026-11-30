@@ -485,7 +485,7 @@ try {
             await partialPage.locator('#deduction-feedback').getByText('ВСЁ ВЕРНО', { exact: false }).waitFor();
             await partialPage.waitForFunction(() =>
                 window.app?.caseManager?.caseState === 'solved' &&
-                document.querySelector('#universal-modal.show #modal-title')?.textContent?.includes('ЧАСТИЧНОЕ РАСКРЫТИЕ'),
+                document.querySelector('#universal-modal.show .ending-report--partial'),
             { timeout: 15000 });
             await partialPage.locator('#universal-modal.show .ending-report--partial').waitFor();
             await partialPage.screenshot({
