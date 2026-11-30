@@ -50,12 +50,17 @@ try {
       observed.push(actualTitle);
 
       const hidden = page.locator('#universal-modal');
-      await page.evaluate(() => {
+      await page.evaluate(isFinal => {
         const root = document.querySelector('#universal-modal');
+        if (isFinal) {
+          const controller = window.app?.eventController;
+          window.__modalQueueAuditFocusTarget = controller?.modalReturnFocusElement?.id || null;
+          window.__modalQueueAuditFocusTargetConnected = Boolean(controller?.modalReturnFocusElement?.isConnected);
+        }
         window.__modalQueueAuditHidden = new Promise(resolve =>
           root.addEventListener('hidden.bs.modal', resolve, { once: true })
         );
-      });
+      }, index === expected.length - 1);
       await page.locator('#modal-footer [data-bs-dismiss="modal"]').click();
       await page.evaluate(() => window.__modalQueueAuditHidden);
 
@@ -69,15 +74,19 @@ try {
       }
     }
 
-    await page.waitForFunction(() => {
-      const opener = document.querySelector('#modal-queue-audit-opener');
-      const modal = document.querySelector('#universal-modal');
-      return opener && document.activeElement === opener && !modal?.classList.contains('show');
-    }, null, { timeout: 3000 });
-    const focusRestored = await page.locator('#modal-queue-audit-opener')
-      .evaluate(element => element === document.activeElement);
+    const focusState = await page.evaluate(() => ({
+      expectedTarget: window.__modalQueueAuditFocusTarget,
+      expectedTargetConnected: window.__modalQueueAuditFocusTargetConnected,
+      activeElementId: document.activeElement?.id || null,
+      activeElementTag: document.activeElement?.tagName || null,
+      modalVisible: document.querySelector('#universal-modal')?.classList.contains('show') || false,
+      queueLength: window.app?.eventController?.pendingModalData?.length ?? null,
+      modalIsShowing: window.app?.eventController?.modalIsShowing ?? null,
+      modalIsHiding: window.app?.eventController?.modalIsHiding ?? null
+    }));
+    const focusRestored = focusState.activeElementId === 'modal-queue-audit-opener' && !focusState.modalVisible;
     if (!focusRestored) {
-      throw new Error('Focus was not restored after the final queued message');
+      throw new Error('Focus was not restored after the final queued message: ' + JSON.stringify(focusState));
     }
 
     const remaining = await page.evaluate(() => window.app.eventController.pendingModalData.length);
