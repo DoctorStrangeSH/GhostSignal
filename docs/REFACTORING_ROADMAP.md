@@ -1,3 +1,22 @@
+# Контрольная точка — 30 ноября 2026 (Modal Queue audit: устранена гонка fade transition в тесте)
+
+- Актуальный PR #180 / предыдущий tested head `c82292e10f9ce995c8c495a8e1e4bc53d7932a06`; PR открыт, `main` не менялся.
+- На этом SHA Modal UX: long dialogs/close PASS; keyboard focus containment/restoration PASS; rapid narrative queue FAIL; required-dismissal policy пропущена вследствие предыдущего fail.
+- Точный лог queue audit: ожидаемая opener-кнопка существует и подключена; модальное окно уже скрыто; очередь равна 0; фактический activeElement — BODY; `modalIsShowing=true`. В коде EventController следующий queued modal запускается синхронно из `hidden.bs.modal`. Аудит ожидал только появления CSS-класса `.show`, который Bootstrap выставляет в начале fade-in, и мог нажать кнопку закрытия до окончания transition.
+- Подтверждённое исправление только теста: `scripts/modal-queue-audit.mjs` теперь после появления следующего queued dialog ждёт также `bootstrap.Modal.getInstance(root)._isTransitioning === false` перед взаимодействием. FIFO, количество сообщений, очистка очереди и строгая проверка возврата фокуса сохранены. Production-код не менялся.
+- Code commit: `8f82f52339b371f719888e170f12c8a636e22d8a`. Исправление ещё не подтверждено CI.
+- Другие workflow на предыдущем SHA оставались queued; Thomas Promise ранее имел PASS на предыдущем тестовом SHA. Не переносить результаты на новый head без повторного запуска.
+- PR #180 не сливать; `main` не изменялся.
+
+### Следующие действия
+1. Дождаться CI для `8f82f52339b371f719888e170f12c8a636e22d8a`.
+2. Проверить, проходит ли rapid queue на всех трёх viewport и запускается ли required-dismissal policy.
+3. Получить Quality Checks, Quality Gate, Visual Smoke, Responsive Audit и Thomas Promise на одном head.
+4. После полного PASS перейти к ручной приёмке case-001 и case-002: ветки, концовки, save/load, replay и история.
+5. Не начинать новые расследования до релиза 1.0.
+
+---
+
 # Контрольная точка — 30 ноября 2026 (Thomas Promise PASS; Modal UX focus PASS)
 
 - Актуальный PR #180 открыт, head `50642b4091d3d394c54f7f7f1a6b118b6e304447`, base `main`. `main` не изменялся, PR не сливать до полного release gate.
