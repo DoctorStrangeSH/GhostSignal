@@ -80,6 +80,46 @@ test("explicitly failed investigation overrides a previously sufficient partial 
     assert.equal(result.id, "failed");
 });
 
+test("case-002 authored perfect ending includes the actual broken-promise consequence", () => {
+    let authoredEndings = null;
+    const context = vm.createContext({
+        console,
+        registerData: (type, data) => {
+            if (type === "ending") authoredEndings = data;
+        }
+    });
+    const authoredPath = resolve(root, "assets/data/cases/case-002/endings.js");
+    vm.runInContext(readFileSync(authoredPath, "utf8"), context);
+    assert.ok(authoredEndings, "case-002 ending data should register");
+
+    const resolver = createEndingResolver(authoredEndings);
+    const socialContext = {
+        npcMemoryService: {
+            getCaseSocialSummary: () => ({
+                npcs: {
+                    waiter: {
+                        promises: { fulfilled: 0, broken: 1 },
+                        trust: 20,
+                        rumors: { disputed: 0 },
+                        accusations: { false: 0, pending: 0 }
+                    }
+                }
+            })
+        }
+    };
+    const result = resolver.determineEnding(
+        { id: "case-002", title: "The Poisoning" },
+        inventory("full_confession_kane"),
+        8,
+        socialContext
+    );
+
+    assert.equal(result.id, "case-002-perfect");
+    assert.equal(result.outcomeQuality, "compromised");
+    assert.match(result.text, /обещанная защита|больше не отвечает/i);
+    assert.equal(result.socialConsequencesApplied, 1);
+});
+
 test("broken promises remain visible in an otherwise perfect ending", () => {
     const resolver = createEndingResolver(endings);
     const socialContext = {
