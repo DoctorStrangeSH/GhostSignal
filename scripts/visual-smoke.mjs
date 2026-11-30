@@ -507,7 +507,25 @@ try {
             if (endingTrace.ending?.endingId !== 'case-001-partial') {
                 throw new Error('Partial route selected an unexpected ending: ' + JSON.stringify(endingTrace));
             }
-            await partialPage.locator('#universal-modal.show .ending-report--partial').waitFor({ timeout: 10000 });
+            try {
+                await partialPage.locator('#universal-modal.show .ending-report--partial').waitFor({ timeout: 10000 });
+            } catch (error) {
+                const modalState = await partialPage.evaluate(() => {
+                    const modal = document.querySelector('#universal-modal');
+                    return {
+                        trace: window.__partialEndingTrace,
+                        modalClasses: modal?.className || null,
+                        modalTitle: document.querySelector('#modal-title')?.textContent?.trim() || null,
+                        modalBody: document.querySelector('#modal-body')?.innerHTML?.slice(0, 4000) || null,
+                        modalVisible: Boolean(modal?.classList.contains('show')),
+                        queueLength: window.app?.eventController?.pendingModalData?.length ?? null,
+                        modalIsShowing: window.app?.eventController?.modalIsShowing ?? null,
+                        modalIsHiding: window.app?.eventController?.modalIsHiding ?? null,
+                        caseState: window.app?.caseManager?.caseState || null
+                    };
+                });
+                throw new Error('Partial ending report did not become visible: ' + JSON.stringify(modalState) + '; ' + error.message);
+            }
             await partialPage.screenshot({
                 path: `${output}/${name}-case-one-partial-ending.png`,
                 fullPage: true
