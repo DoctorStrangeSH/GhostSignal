@@ -140,6 +140,7 @@ test("real authored testimony nodes are recorded only when reached through dialo
                 recordDialogueStarted() {},
                 recordNodeVisited() {},
                 recordAnswerSelected() {},
+                recordPromise() {},
                 recordClaim(npcId, claim) {
                     recordedClaims.push({ npcId, ...claim });
                     return { added: true, contradictions: [] };
