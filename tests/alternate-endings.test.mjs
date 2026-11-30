@@ -18,7 +18,10 @@ const caseData = { id: "case-001", title: "The Hotel Room" };
 const endings = {
     perfect: {
         id: "perfect", caseId: "case-001", condition: "mary_full_confession",
-        requiredInsights: ["blackwood_location_revealed"], title: "Идеальное раскрытие"
+        requiredInsights: ["blackwood_location_revealed"], title: "Идеальное раскрытие",
+        socialConsequences: {
+            waiter: { promiseBroken: "Томас потерял доверие к детективу." }
+        }
     },
     partialSix: {
         id: "partial-six", caseId: "case-001", condition: "evidence_count_6",
