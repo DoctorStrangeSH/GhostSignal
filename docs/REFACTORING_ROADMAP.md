@@ -1,3 +1,20 @@
+# Контрольная точка — 30 ноября 2026 (board persistence audit: устранение гонки модального окна)
+
+- На head `774d8ce2b8c8c0dbf56ad45b3bfc0f1ebe719b7b` подтверждены Quality Checks PASS (610/610), Quality Gate build-and-tests PASS, Responsive Audit PASS на 8 разрешениях (320×740, 360×780, 375×812, 390×844, 430×932, 768×1024, 1024×768, 1440×900), Thomas Promise Acceptance PASS.
+- Browser Persistence в Quality Gate обнаружил timeout: стартовый scene-intro modal появлялся после проверки `isVisible()`, поэтому аудит иногда кликал вкладку доски до появления модального окна. Backdrop перехватывал pointer events.
+- Исправлен только `scripts/board-persistence-audit.mjs`: теперь сценарий ожидает появление штатного scene-intro modal, нажимает его authored-кнопку `#modal-footer [data-bs-dismiss="modal"]` и ждёт полного закрытия до перехода на доску. Production logic не менялась, проверка не отключалась.
+- Дополнительный code head: `1cb34bb696d263dd20b2b94db0239100976911ba`. На момент записи новый CI для этого SHA ещё не появился; исправление пока не считается подтверждённым.
+- На предыдущем head Modal UX прошёл long-dialog и keyboard-focus шаги; выполнялась проверка очереди нарративных сообщений. Visual Smoke выполнял захват экранов; итоговый результат ещё не подтверждён.
+- PR #180 остаётся открытым. Merge запрещён до PASS всех обязательных проверок на одном актуальном SHA.
+
+### Следующие действия
+1. Дождаться CI для `1cb34bb696d263dd20b2b94db0239100976911ba`.
+2. Подтвердить Browser Persistence, Modal UX, Visual Smoke, Responsive Audit, Thomas Promise Acceptance и Quality на одном SHA.
+3. Если остаются ошибки — исправлять по фактическим логам.
+4. После полного PASS перейти к ручной приёмке обоих расследований. Третье дело пока не начинать.
+
+---
+
 # Контрольная точка — 30 ноября 2026 (исправление fixture для authored dialogue audit)
 
 - На head `685fdac22f58c3c8fb051770d787650b337e2cc4` Promise Acceptance прошёл, но Quality Checks обнаружил одну ошибку в тестовом fixture: `this.memoryService.recordPromise is not a function`.
