@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+function createEndingResolver(endings) {
+    const context = vm.createContext({ window: { ENDINGS: endings } });
+    const source = readFileSync(resolve(root, "assets/js/systems/alternateEndings.js"), "utf8");
+    vm.runInContext(source + "\n;globalThis.__exported = AlternateEndings;", context);
+    return new context.__exported();
+}
+
+const caseData = { id: "case-001", title: "The Hotel Room" };
+const endings = {
+    perfect: {
+        id: "perfect", caseId: "case-001", condition: "mary_full_confession",
+        requiredInsights: ["blackwood_location_revealed"], title: "Идеальное раскрытие"
+    },
+    partialSix: {
+        id: "partial-six", caseId: "case-001", condition: "evidence_count_6",
+        title: "Частичное раскрытие"
+    },
+    partialFour: {
+        id: "partial-four", caseId: "case-001", condition: "evidence_count_4",
+        title: "Минимальное раскрытие"
+    },
+    failed: {
+        id: "failed", caseId: "case-001", condition: "default",
+        title: "Дело не раскрыто"
+    }
+};
+
+function inventory(...insights) {
+    return { insights, hasInsight: id => insights.includes(id), items: [] };
+}
+
+test("perfect ending requires the confession insight and every required insight", () => {
+    const resolver = createEndingResolver(endings);
+    const complete = resolver.determineEnding(
+        caseData,
+        inventory("mary_full_confession", "blackwood_location_revealed"),
+        0
+    );
+    const missingRequired = resolver.determineEnding(
+        caseData,
+        inventory("mary_full_confession"),
+        0
+    );
+
+    assert.equal(complete.id, "perfect");
+    assert.equal(missingRequired.id, "failed");
+});
+
+test("partial ending selects the highest evidence threshold the player reached", () => {
+    const resolver = createEndingResolver(endings);
+
+    assert.equal(resolver.determineEnding(caseData, inventory(), 6).id, "partial-six");
+    assert.equal(resolver.determineEnding(caseData, inventory(), 5).id, "partial-four");
+    assert.equal(resolver.determineEnding(caseData, inventory(), 3).id, "failed");
+});
+
+test("a solved deduction cannot fall through to the failure ending when evidence score is low", () => {
+    const resolver = createEndingResolver(endings);
+    const result = resolver.determineEnding(caseData, inventory(), 0, { solved: true });
+
+    assert.equal(result.id, "partial-four");
+});
+
+test("explicitly failed investigation overrides a previously sufficient partial evidence score", () => {
+    const resolver = createEndingResolver(endings);
+    const result = resolver.determineEnding(caseData, inventory(), 8, { failed: true });
+
+    assert.equal(result.id, "failed");
+});
+
+test("broken promises remain visible in an otherwise perfect ending", () => {
+    const resolver = createEndingResolver(endings);
+    const socialContext = {
+        npcMemoryService: {
+            getCaseSocialSummary: () => ({
+                npcs: {
+                    waiter: {
+                        promises: { fulfilled: 0, broken: 1 },
+                        trust: 20,
+                        rumors: { disputed: 0 },
+                        accusations: { false: 0, pending: 0 }
+                    }
+                }
+            })
+        }
+    };
+    const result = resolver.determineEnding(
+        caseData,
+        inventory("mary_full_confession", "blackwood_location_revealed"),
+        8,
+        socialContext
+    );
+
+    assert.equal(result.id, "perfect");
+    assert.equal(result.outcomeQuality, "compromised");
+    assert.equal(result.title, "⚖️ РАСКРЫТО С ПОСЛЕДСТВИЯМИ");
+    assert.match(result.text, /нарушено|обещанн/i);
+    assert.equal(result.socialConsequencesApplied, 1);
+});
