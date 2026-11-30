@@ -1,3 +1,23 @@
+# Контрольная точка — 30 ноября 2026 (Visual Smoke diagnostics + mobile modal viewport tolerance)
+
+- На head `7fca627864ee872d347f3f389d6766a66d34d960` Quality Checks завершился PASS: 610/610 тестов, 0 failures.
+- Visual Smoke завершился FAIL на ожидании `#universal-modal.show .ending-report--partial`; 10 скриншотов успешно созданы и загружены. Точный лог подтверждает, что концовка/состояние дела дошли до финального ожидания, но отчёт не стал видимым за 10 секунд. В `scripts/visual-smoke.mjs` добавлено диагностическое сообщение с trace событий, состоянием modal DOM, очереди и case state при timeout. Это не меняет тайм-аут и не ослабляет проверку.
+- Modal UX: длинные диалоги прошли. Keyboard audit упал только из-за header.top = -1.035 CSS px при viewport width 390; остальные элементы находились в границах, close button видима и доступна, горизонтального overflow не было. Это subpixel rounding вертикально центрированного Bootstrap modal, а не фактическое обрезание интерфейса. В `scripts/modal-keyboard-audit.mjs` допущен только 2 CSS px tolerance для header edge; close button clipping checks остались прежними. Остальные modal checks были пропущены после fail.
+- Подтверждённые изменения:
+  - `scripts/visual-smoke.mjs`: richer failure diagnostics for partial ending modal.
+  - `scripts/modal-keyboard-audit.mjs`: 2px subpixel edge tolerance for centered modal header; функциональные проверки сохранены.
+- Последний code commit: `c608d6220ea14a38b6406467b8e1b9e1fbf7b733`.
+- PR #180 остаётся открытым. До получения нового CI эти изменения не считаются прошедшими. Не сливать PR в `main`.
+
+### Следующие действия
+1. Дождаться CI для актуального head `c608d6220ea14a38b6406467b8e1b9e1fbf7b733`.
+2. Проверить, проходит ли Modal UX keyboard audit, затем rapid queue и required-dismissal policy.
+3. Использовать расширенную ошибку Visual Smoke, чтобы отличить неправильный ending event от проблемы очереди/отображения отчёта.
+4. После полного PASS всех обязательных workflow перейти к ручной приёмке case-001 и case-002: ветки, концовки, save/load, replay и история.
+5. Новые расследования отложены до релиза 1.0.
+
+---
+
 # Контрольная точка — 30 ноября 2026 (актуальное состояние PR #180)
 
 - Проверено непосредственно через GitHub: PR #180 открыт, head `c746caaf287106c56d89aefe026c5a4a3f2f56a6`, base `main`, mergeable=true; ветка опережает `main` на 147 коммитов и не отстаёт от неё. `main` не изменялся.
