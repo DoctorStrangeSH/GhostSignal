@@ -58,7 +58,7 @@ class DialogueEngine {
             // Do not infer personal knowledge from a global case outcome.
             const remembered = [opening.harmed, opening.helped].find(rule =>
                 rule?.memoryTag && rule.text &&
-                this.memoryService?.hasLongTermMemoryTagFromPriorCase(npcId, rule.memoryTag)
+                this.memoryService?.hasLongTermMemoryTagFromPriorCase?.(npcId, rule.memoryTag)
             );
             if (remembered) node = { ...node, text: `${node.text} ${remembered.text}` };
         }
