@@ -1,3 +1,22 @@
+# Контрольная точка — 30 ноября 2026 (Replay + ending selection regression coverage)
+
+- PR #180 открыт; ветка `test/modal-keyboard-focus-audit`, `main` не менялся.
+- Предыдущий проверенный CI head `ab3e02d1b32a3cfe281b86bd02f5e25c9dc2b1d0` имел шесть workflow в QUEUED; не переносить результаты на последующие коммиты.
+- Добавлен `tests/progress-tracker-replay.test.mjs`: четыре теста для раздельных runId, разных концовок в истории, идемпотентной фиксации одного run, сохранения активного прохождения/истории через toJSON/fromJSON, а также failed и solved записей.
+- Добавлен `tests/alternate-endings.test.mjs`: пять тестов для обязательных insight идеальной концовки, выбора наивысшего частичного evidence threshold, solved fallback вместо failure, явного failed override, и последствий нарушенного обещания в идеальной концовке.
+- Эти тесты добавлены, но пока не исполнялись в CI; статус — написаны, ожидают автоматического подтверждения. Production-код не менялся.
+- Последние коммиты: `91f88c6c` (replay tests), `ab3e02d1` (realm-safe assertions), `65c5878a` (ending selection tests), `9f03296c` (social consequence fixture).
+- Не менять production без воспроизводимого дефекта. Не сливать PR до успешного CI и ручной приёмки двух расследований.
+
+### Следующие действия
+1. Получить актуальный HEAD PR и workflow runs; проверить Quality Checks / Quality Gate.
+2. Убедиться, что новые тесты выполняются и проходят; если FAIL — разбирать точный лог, не ослаблять утверждения.
+3. Проверить Modal UX, Visual Smoke, Responsive Audit и Thomas Promise на одном SHA.
+4. После полного CI перейти к сквозной ручной приёмке case-001 и case-002: ветки, все концовки, save/load, replay, история.
+5. Подготовить финальный release checklist 1.0.
+
+---
+
 # Контрольная точка — 30 ноября 2026 (Modal Queue audit: устранена гонка fade transition в тесте)
 
 - Актуальный PR #180 / предыдущий tested head `c82292e10f9ce995c8c495a8e1e4bc53d7932a06`; PR открыт, `main` не менялся.
