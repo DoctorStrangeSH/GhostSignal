@@ -69,6 +69,11 @@ try {
       }
     }
 
+    await page.waitForFunction(() => {
+      const opener = document.querySelector('#modal-queue-audit-opener');
+      const modal = document.querySelector('#universal-modal');
+      return opener && document.activeElement === opener && !modal?.classList.contains('show');
+    }, null, { timeout: 3000 });
     const focusRestored = await page.locator('#modal-queue-audit-opener')
       .evaluate(element => element === document.activeElement);
     if (!focusRestored) {
