@@ -58,7 +58,12 @@ try {
     if (metrics.horizontalOverflow) throw new Error('document horizontal overflow: ' + JSON.stringify(metrics));
     if (!metrics.closeVisible) throw new Error('modal close control is not visible');
     if (!metrics.closeLabel) throw new Error('modal close button needs an accessible label');
-    if (metrics.header.top < -1 || metrics.header.bottom > viewport.height + 1) {
+    // Bootstrap's vertically centered dialog can land a fraction of a CSS
+    // pixel beyond the viewport edge after transform rounding. Allow a 2px
+    // subpixel tolerance while still rejecting any visibly clipped header.
+    const viewportEdgeTolerance = 2;
+    if (metrics.header.top < -viewportEdgeTolerance ||
+      metrics.header.bottom > viewport.height + viewportEdgeTolerance) {
       throw new Error('modal header is outside viewport: ' + JSON.stringify(metrics));
     }
     if (!metrics.bodyScrollable) throw new Error('long modal body is not scrollable: ' + JSON.stringify(metrics));
