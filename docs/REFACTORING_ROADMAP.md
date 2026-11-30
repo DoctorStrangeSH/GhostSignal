@@ -1,3 +1,14 @@
+# Контрольная точка — 30 ноября 2026 (исправление fixture для authored dialogue audit)
+
+- На head `685fdac22f58c3c8fb051770d787650b337e2cc4` Promise Acceptance прошёл, но Quality Checks обнаружил одну ошибку в тестовом fixture: `this.memoryService.recordPromise is not a function`.
+- Причина: authored-dialogue integration test проходит реальные варианты ответов, включая ответы с обещаниями, но mock memory service не предоставлял `recordPromise`.
+- Исправлен только тестовый fixture в `tests/dialogue-claim-integration.test.mjs`: добавлен нейтральный `recordPromise() {}`. Production logic не менялась, проверка не ослаблялась.
+- Новый head: `82f0dd835eecc5f41e0519af3ffca692dc537b44`.
+- На новом head созданы шесть запусков CI: Quality Checks, Quality Gate, Modal UX, Visual Smoke, Responsive Audit и Thomas Promise Acceptance. На момент записи все ожидают runner; PASS пока не подтверждён.
+- PR #180 открыт, merge gate остаётся закрытым до PASS всех обязательных проверок на одном SHA.
+
+---
+
 # Контрольная точка — 30 ноября 2026 (PR #180, исправление регрессий)
 
 - PR #180 остаётся открытым; `main` не изменён. Текущий head: `c703569d5a396abbf8863bfa037a4ff31f98ade8`.
