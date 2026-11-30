@@ -121,14 +121,14 @@ try {
     // Loading a case can enqueue the initial narrative report while this
     // audit prepares its synthetic board state. Dismiss that expected intro
     // before interacting with the underlying sidebar.
-    const introModal = page.locator('#universal-modal.show');
-    if (await introModal.isVisible()) {
-      const dismissIntro = introModal.locator('[data-bs-dismiss="modal"]').first();
-      if (await dismissIntro.count()) {
-        await dismissIntro.click();
-        await introModal.waitFor({ state: 'hidden' });
-      }
-    }
+    const introModal = page.locator('#universal-modal');
+    // CaseManager queues the scene intro after the case-start event. Wait for
+    // that authored modal instead of racing it with the sidebar interaction.
+    await introModal.waitFor({ state: 'visible', timeout: 5000 });
+    const dismissIntro = introModal.locator('#modal-footer [data-bs-dismiss="modal"]').first();
+    await dismissIntro.waitFor({ state: 'visible', timeout: 3000 });
+    await dismissIntro.click();
+    await introModal.waitFor({ state: 'hidden' });
     await page.locator('.sidebar-tab[data-tab="tab-board"]').click();
     await page.locator('#board-area .board-slot[data-slot-id="slot-1"] .slot-evidence-name')
       .filter({ hasText: 'Журнал регистрации' }).waitFor({ state: 'visible' });
