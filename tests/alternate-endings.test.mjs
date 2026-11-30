@@ -80,6 +80,42 @@ test("explicitly failed investigation overrides a previously sufficient partial 
     assert.equal(result.id, "failed");
 });
 
+function loadAuthoredEndings(relativePath) {
+    let authoredEndings = null;
+    const context = vm.createContext({
+        console,
+        registerData: (type, data) => {
+            if (type === "ending") authoredEndings = data;
+        }
+    });
+    vm.runInContext(readFileSync(resolve(root, relativePath), "utf8"), context);
+    assert.ok(authoredEndings, `${relativePath} should register ending data`);
+    return authoredEndings;
+}
+
+test("authored case-001 selects its real perfect, partial and failed endings", () => {
+    const authored = loadAuthoredEndings("assets/data/cases/case-001/endings.js");
+    const resolver = createEndingResolver(authored);
+    const actualCase = { id: "case-001", title: "Исчезновение Блэквуда" };
+
+    assert.equal(
+        resolver.determineEnding(actualCase, inventory("mary_full_confession", "blackwood_location_revealed"), 6).id,
+        "case-001-perfect"
+    );
+    assert.equal(resolver.determineEnding(actualCase, inventory(), 6).id, "case-001-partial");
+    assert.equal(resolver.determineEnding(actualCase, inventory(), 5).id, "case-001-failed");
+});
+
+test("authored case-002 selects its real perfect, partial and failed endings", () => {
+    const authored = loadAuthoredEndings("assets/data/cases/case-002/endings.js");
+    const resolver = createEndingResolver(authored);
+    const actualCase = { id: "case-002", title: "Отравление" };
+
+    assert.equal(resolver.determineEnding(actualCase, inventory("full_confession_kane"), 4).id, "case-002-perfect");
+    assert.equal(resolver.determineEnding(actualCase, inventory(), 4).id, "case-002-partial");
+    assert.equal(resolver.determineEnding(actualCase, inventory(), 3).id, "case-002-failed");
+});
+
 test("case-002 authored perfect ending includes the actual broken-promise consequence", () => {
     let authoredEndings = null;
     const context = vm.createContext({
