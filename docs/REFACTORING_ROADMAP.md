@@ -1,3 +1,21 @@
+# Контрольная точка — 30 ноября 2026 (authored case-002 ending regression)
+
+- PR #180 остаётся открыт, ветка `test/modal-keyboard-focus-audit`, head до последнего изменения был `f8ee4039039ae1ae51b69a4a896a3c8c7c679699`. `main` не изменялся.
+- На `f8ee403` все шесть workflow зарегистрированы, но все семь jobs (Quality Checks; Quality Gate build-and-tests/browser-persistence; Responsive; Thomas Promise; Modal UX; Visual Smoke) находятся в QUEUED. Это не даёт результатов PASS/FAIL; CI runner не приступил к выполнению.
+- Проверены `package.json`: `npm test` использует `node --test`, `npm run build` выполняет syntax check, game-data validation и весь набор тестов. Новые файлы `tests/progress-tracker-replay.test.mjs` и `tests/alternate-endings.test.mjs` автоматически подхватываются Node test runner.
+- При повторном просмотре обнаружено, что существующий social consequence тест в `alternate-endings.test.mjs` использовал искусственный fixture для case-001, хотя реальные social consequence правила прописаны в authored case-002 endings. Добавлен отдельный интеграционный тест, который загружает `assets/data/cases/case-002/endings.js` через реальный `registerData('ending', ...)` контракт и проверяет, что broken promise Томаса появляется в идеальной концовке второго дела.
+- Изменение добавлено в `tests/alternate-endings.test.mjs`, commit `72b996203e3f603e32e78b7edccafb5dda9d882f`. Это тестовое покрытие, production-код не менялся. Тест ещё не запускался CI и не считается прошедшим.
+- Никаких результатов предыдущих SHA не переносить на новый HEAD. PR не сливать до зелёного CI и ручной приёмки.
+
+### Следующие действия
+1. Получить актуальный HEAD PR и workflow runs после commit `72b9962`.
+2. Дождаться Quality Checks / Quality Gate и проверить все новые тесты.
+3. Получить Modal UX, Visual Smoke, Responsive Audit и Thomas Promise на одном SHA.
+4. После зелёного CI перейти к сквозной ручной приёмке case-001 и case-002: все концовки, save/load, replay и история.
+5. Подготовить release checklist 1.0; не расширять объём игры новыми делами до релиза.
+
+---
+
 # Контрольная точка — 30 ноября 2026 (Replay + ending selection regression coverage)
 
 - PR #180 открыт; ветка `test/modal-keyboard-focus-audit`, `main` не менялся.
