@@ -1,3 +1,27 @@
+# Контрольная точка — 30 ноября 2026 (authored ending matrix for both cases)
+
+- PR #180 открыт, ветка `test/modal-keyboard-focus-audit`, `main` не изменялся.
+- CI на предыдущем HEAD `c5697e86b52d70aba8059139e39ceed2c04ebc8d`: шесть workflow / семь jobs все QUEUED. Не считать тесты пройденными.
+- Дополнительно изучены реальные `assets/data/cases/case-001/endings.js`, `case-002/endings.js` и `AlternateEndings.determineEnding`.
+- Добавлен helper `loadAuthoredEndings` в `tests/alternate-endings.test.mjs`, который загружает реальные файлы концовок через проектный `registerData('ending', ...)` контракт, а не использует выдуманные fixtures.
+- Добавлены два теста реальной матрицы концовок:
+  - case-001: идеальная при `mary_full_confession` + `blackwood_location_revealed`; частичная при 6 уликах; провал при 5.
+  - case-002: идеальная при `full_confession_kane`; частичная при 4 уликах; провал при 3.
+- Изменение тестовое; production-код не менялся. Commit `8f2793a5824ceb99b6f359b556bb53a17022f1a7`. Все тесты написаны, но ещё не подтверждены CI.
+- На `package.json`: `npm test` использует `node --test`, `npm run build` запускает syntax check, game-data validation и весь набор тестов.
+- Ранее добавленные тесты: 4 replay/history/idempotency tests и 6 ending/social tests до этого дополнения. Теперь в ending suite добавлено ещё 2 теста.
+- PR не сливать до зелёного CI и ручной приёмки обоих дел.
+
+### Следующие действия
+1. Получить актуальный HEAD PR и workflow runs для последнего коммита.
+2. Проверить, что Quality Checks и Quality Gate исполняют весь Node test suite, включая новые тесты.
+3. Разобрать точные логи любых FAIL; не ослаблять проверки.
+4. Получить Modal UX, Visual Smoke, Responsive Audit и Thomas Promise на одном SHA.
+5. После зелёного CI — сквозная ручная приёмка case-001 и case-002: все концовки, save/load, replay и история.
+6. Подготовить release checklist 1.0; новые дела после релиза.
+
+---
+
 # Контрольная точка — 30 ноября 2026 (authored case-002 ending regression)
 
 - PR #180 остаётся открыт, ветка `test/modal-keyboard-focus-audit`, head до последнего изменения был `f8ee4039039ae1ae51b69a4a896a3c8c7c679699`. `main` не изменялся.
