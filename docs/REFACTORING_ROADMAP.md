@@ -1,3 +1,22 @@
+# Контрольная точка — 30 ноября 2026 (Thomas Promise PASS; Modal UX focus PASS)
+
+- Актуальный PR #180 открыт, head `50642b4091d3d394c54f7f7f1a6b118b6e304447`, base `main`. `main` не изменялся, PR не сливать до полного release gate.
+- Thomas Promise Acceptance завершился SUCCESS. Browser log подтверждает оба сценария: `pending -> fulfilled` и `pending -> broken`; оба исхода сохраняются после reload и влияют на следующий разговор Томаса. Скриншоты теста загружены как artifact (ID `15387807102`).
+- Modal UX Audit: `Audit long dialogs and close behavior` PASS; `Audit keyboard focus containment and restoration` PASS. Сейчас выполняется `Audit rapid narrative queue delivery`; проверка обязательных narrative modal dismissal ещё pending.
+- Остальные workflow на том же SHA пока queued: Quality Checks, Visual Smoke, Responsive Audit, Quality Gate (build-and-tests + browser-persistence). Не считать их пройденными.
+- Повторно просмотрен `scripts/modal-queue-audit.mjs`: тест создаёт реальную opener-кнопку, отправляет 10 modal events, проверяет 9 queued entries, FIFO, отсутствие потерь, очистку очереди и возврат фокуса на трёх viewport (320×720, 390×844, 1440×900). Проверки не ослаблялись.
+- Новые изменения production-кода не требуются на основании текущих данных. Не менять production без конкретного воспроизводимого дефекта.
+- PR #180 остаётся открытым; merge gate не закрыт, так как полный CI на одном SHA ещё не завершён и ручная приёмка обоих дел не проведена.
+
+### Следующие действия
+1. Дождаться завершения Modal UX: rapid queue FIFO и required dismissal policy.
+2. Получить результаты Quality Checks, Quality Gate, Visual Smoke и Responsive Audit на этом же SHA.
+3. Исправлять только ошибки, подтверждённые свежими логами.
+4. После полного CI перейти к ручной приёмке case-001 и case-002: сюжетные ветки, концовки, save/load, replay и история.
+5. Подготовить release checklist 1.0. Новые расследования и NG+ отложены до релиза.
+
+---
+
 # Контрольная точка — 30 ноября 2026 (Visual Smoke diagnostics + mobile modal viewport tolerance)
 
 - На head `7fca627864ee872d347f3f389d6766a66d34d960` Quality Checks завершился PASS: 610/610 тестов, 0 failures.
