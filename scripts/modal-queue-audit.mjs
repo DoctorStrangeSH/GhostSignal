@@ -66,11 +66,16 @@ try {
 
       if (index < expected.length - 1) {
         const nextTitle = expected[index + 1].title;
+        // The queue renders the next dialog from hidden.bs.modal. The .show
+        // class is applied at the start of Bootstrap's fade-in, not when the
+        // dialog is ready for interaction. Wait until the transition ends.
         await page.waitForFunction(title => {
           const root = document.querySelector('#universal-modal');
+          const instance = window.bootstrap?.Modal?.getInstance(root);
           return root?.classList.contains('show') &&
-            document.querySelector('#modal-title')?.textContent === title;
-        }, nextTitle);
+            document.querySelector('#modal-title')?.textContent === title &&
+            instance?._isTransitioning === false;
+        }, nextTitle, { timeout: 5000 });
       }
     }
 
