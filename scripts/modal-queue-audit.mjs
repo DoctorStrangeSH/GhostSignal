@@ -5,6 +5,8 @@ const results = [];
 try {
   for (const viewport of [{ width: 320, height: 720 }, { width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     const page = await browser.newPage({ viewport });
+    // This audit isolates the modal queue itself; onboarding is covered by the visual smoke flow.
+    await page.addInitScript(() => localStorage.setItem('detective_archive_tutorial_completed', 'true'));
     await page.goto('http://127.0.0.1:4173', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.bootstrap?.Modal && window.app?.eventController?.bound &&
       window.app.eventController.events?.emit);
