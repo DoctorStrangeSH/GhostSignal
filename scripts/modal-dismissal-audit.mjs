@@ -17,6 +17,9 @@ try {
     dismissible: false
   }));
   await modal.waitFor({ state: 'visible' });
+  await page.waitForFunction(() => window.bootstrap.Modal.getInstance(
+    document.querySelector('#universal-modal')
+  )?._isTransitioning === false);
 
   const closeButton = modal.locator('.modal-header .btn-close');
   if (await closeButton.isVisible()) throw new Error('Protected modal exposes the close button');
@@ -45,6 +48,9 @@ try {
     footer: '<button class="btn btn-warning" data-bs-dismiss="modal">Закрыть</button>'
   }));
   await modal.waitFor({ state: 'visible' });
+  await page.waitForFunction(() => window.bootstrap.Modal.getInstance(
+    document.querySelector('#universal-modal')
+  )?._isTransitioning === false);
   if (!(await closeButton.isVisible())) throw new Error('Ordinary modal lost its close control');
 
   await page.keyboard.press('Escape');
