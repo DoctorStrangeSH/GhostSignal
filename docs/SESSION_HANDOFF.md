@@ -1867,3 +1867,12 @@ Next: finish CI/Visual smoke, then manually verify reload during a normal questi
 - Продукт — браузерная игра, запускаемая через `npm start`; не описывать её как EXE или desktop installer.
 - По решению владельца ручное тестирование переносится в последний этап: сначала закончить техническую стабилизацию, release preparation и документацию, затем отдать один финальный кандидат для прохождения обоих дел.
 - Следующий конечный шаг: release-preparation audit (README/status, launch instructions, version/license/release notes, tracked temp files). Не расширять scope, не менять `main`, не сливать PR и не выпускать 1.0 до последнего пользовательского gate.
+
+
+## 2026-12-01 — Release preparation checkpoint
+
+- PR #180 HEAD `93bbcf6d3c312fcddf6b1b7d14addecf29276ac8`, base `main`, open and mergeable.
+- All seven CI workflow runs on this exact SHA passed.
+- MIT `LICENSE` added; `docs/RELEASE_CHECKLIST.md` added; README project status corrected; draft release notes added at `docs/RELEASE_NOTES_1.0.0.md`.
+- Manual owner playthrough remains intentionally last, per user request.
+- Do not merge or tag until owner accepts both investigations. After acceptance: merge PR, verify main CI, publish `v1.0.0`.
