@@ -1,7 +1,7 @@
 {
   "name": "ghost-signal",
   "version": "1.0.0",
-  "description": "Ghost Signal — детективный терминал. Раскрывайте нераскрытые дела сквозь цифровые помехи.",
+  "description": "Ghost Signal — a noir detective game about investigations, evidence, testimony, and the consequences of seeking the truth.",
   "main": "index.html",
   "scripts": {
     "start": "node scripts/dev-server.mjs",
@@ -19,7 +19,7 @@
     "game",
     "bootstrap"
   ],
-  "author": "",
+  "author": "DoctorStrangeSH",
   "license": "MIT",
   "engines": {
     "node": ">=20"
