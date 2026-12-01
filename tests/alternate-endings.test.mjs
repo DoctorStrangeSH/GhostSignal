@@ -20,7 +20,7 @@ const endings = {
         id: "perfect", caseId: "case-001", condition: "mary_full_confession",
         requiredInsights: ["blackwood_location_revealed"], title: "Идеальное раскрытие",
         socialConsequences: {
-            waiter: { promiseBroken: "Томас потерял доверие к детективу." }
+            waiter: { promiseBroken: "Обещание нарушено: Томас потерял доверие к детективу." }
         }
     },
     partialSix: {
@@ -153,7 +153,7 @@ test("case-002 authored perfect ending includes the actual broken-promise conseq
     assert.equal(result.id, "case-002-perfect");
     assert.equal(result.outcomeQuality, "compromised");
     assert.match(result.text, /обещанная защита|больше не отвечает/i);
-    assert.equal(result.socialConsequencesApplied, 1);
+    assert.equal(result.socialConsequencesApplied, 2);
 });
 
 test("broken promises remain visible in an otherwise perfect ending", () => {
