@@ -205,6 +205,9 @@ try {
     await page.waitForFunction(() => window.app?.investigationBoard && window.app?.inventory &&
       window.app?.progress?.activeCase === 'case-001', null, { timeout: 20000 });
     await page.locator('#loading-screen').waitFor({ state: 'detached', timeout: 20000 });
+    // Reload restores the save on the main menu; explicitly resume before opening the board.
+    await page.locator('#btn-continue:not(.hidden)').click();
+    await page.locator('#screen-case-active.active').waitFor();
     await waitForNarrativeQueueToSettle(page);
     await page.locator('.sidebar-tab[data-tab="tab-board"]').click();
 
