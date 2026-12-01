@@ -1,5 +1,48 @@
 import { chromium } from 'playwright';
 
+async function waitForNarrativeQueueToSettle(page, { quietMs = 500, timeoutMs = 10000 } = {}) {
+  const started = Date.now();
+  let quietSince = null;
+  const modal = page.locator('#universal-modal');
+
+  while (Date.now() - started < timeoutMs) {
+    const state = await page.evaluate(() => ({
+      visible: Boolean(document.querySelector('#universal-modal')?.classList.contains('show')),
+      backdrops: document.querySelectorAll('.modal-backdrop').length,
+      pending: window.app?.eventController?.pendingModalData?.length ?? 0,
+      showing: window.app?.eventController?.modalIsShowing ?? false,
+      hiding: window.app?.eventController?.modalIsHiding ?? false
+    }));
+
+    if (state.visible) {
+      quietSince = null;
+      const dismiss = modal.locator('#modal-footer [data-bs-dismiss="modal"], .modal-header .btn-close').first();
+      await dismiss.waitFor({ state: 'visible', timeout: 2000 });
+      await dismiss.click();
+      await page.waitForTimeout(400);
+      continue;
+    }
+
+    if (state.backdrops || state.pending || state.showing || state.hiding) {
+      quietSince = null;
+      await page.waitForTimeout(120);
+      continue;
+    }
+
+    quietSince ??= Date.now();
+    if (Date.now() - quietSince >= quietMs) return;
+    await page.waitForTimeout(120);
+  }
+
+  throw new Error('Narrative modal queue did not settle: ' + JSON.stringify(await page.evaluate(() => ({
+    modal: document.querySelector('#universal-modal')?.className,
+    backdrops: document.querySelectorAll('.modal-backdrop').length,
+    pending: window.app?.eventController?.pendingModalData?.length ?? null,
+    showing: window.app?.eventController?.modalIsShowing ?? null,
+    hiding: window.app?.eventController?.modalIsHiding ?? null
+  }))));
+}
+
 const browser = await chromium.launch({ headless: true });
 const viewports = [
   { name: 'mobile', width: 390, height: 844 },
@@ -10,6 +53,8 @@ try {
   for (const viewport of viewports) {
     const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
     await context.addInitScript(() => {
+      // The board audit targets save/restore, not the first-run onboarding flow.
+      localStorage.setItem('detective_archive_tutorial_completed', 'true');
       // Clear only on the first document of this isolated browser context.
       // sessionStorage survives reloads, so the save under test remains intact.
       if (sessionStorage.getItem('__ghost_board_audit_cleaned') === '1') return;
@@ -118,17 +163,9 @@ try {
       throw new Error(viewport.name + ': placed clue remains in the saved available inventory pool');
     }
 
-    // Loading a case can enqueue the initial narrative report while this
-    // audit prepares its synthetic board state. Dismiss that expected intro
-    // before interacting with the underlying sidebar.
-    const introModal = page.locator('#universal-modal');
-    // CaseManager queues the scene intro after the case-start event. Wait for
-    // that authored modal instead of racing it with the sidebar interaction.
-    await introModal.waitFor({ state: 'visible', timeout: 5000 });
-    const dismissIntro = introModal.locator('#modal-footer [data-bs-dismiss="modal"]').first();
-    await dismissIntro.waitFor({ state: 'visible', timeout: 3000 });
-    await dismissIntro.click();
-    await introModal.waitFor({ state: 'hidden' });
+    // case_start and the starting-location intro are separate queued narrative
+    // messages. Drain both before clicking the board underneath the shared modal.
+    await waitForNarrativeQueueToSettle(page);
     await page.locator('.sidebar-tab[data-tab="tab-board"]').click();
     await page.locator('#board-area .board-slot[data-slot-id="slot-1"] .slot-evidence-name')
       .filter({ hasText: 'Журнал регистрации' }).waitFor({ state: 'visible' });
@@ -168,6 +205,7 @@ try {
     await page.waitForFunction(() => window.app?.investigationBoard && window.app?.inventory &&
       window.app?.progress?.activeCase === 'case-001', null, { timeout: 20000 });
     await page.locator('#loading-screen').waitFor({ state: 'detached', timeout: 20000 });
+    await waitForNarrativeQueueToSettle(page);
     await page.locator('.sidebar-tab[data-tab="tab-board"]').click();
 
     const restored = await page.evaluate(expected => {
