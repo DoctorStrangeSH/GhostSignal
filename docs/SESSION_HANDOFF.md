@@ -1855,3 +1855,15 @@ Next: finish CI/Visual smoke, then manually verify reload during a normal questi
 - Автоматический smoke покрывает шесть авторских исходов двух дел, desktop 1440×900 и mobile 390×844, сохранение/reload, восстановление диалога, replay и reset.
 - Следующий шаг не требует новых функций или рефакторинга: владелец проекта запускает игру из этого HEAD и проходит оба расследования целиком. Записать только воспроизводимые дефекты.
 - До подтверждения ручной приёмки не сливать PR #180, не менять `main`, не объявлять 1.0 выпущенной.
+
+
+## 2026-12-01 — CI полностью зелёный; пользовательское тестирование отложено на последний этап
+
+- PR #180 открыт, base `main`, mergeable = true.
+- Проверенный кодовый HEAD: `10e8824c153d325638f11b0cb192be75a100f6b0`.
+- Все 7 workflow на точном HEAD завершились success: Quality checks, Thomas promise, Modal UX, Responsive, Visual smoke, два Quality gate jobs.
+- `ghost-signal-visual-smoke` artifact: доступен, не истёк, 18,649,742 bytes.
+- `package.json`: version 1.0.0; Node >=20; `npm run build` выполняет syntax, game-data validation и Node tests.
+- Продукт — браузерная игра, запускаемая через `npm start`; не описывать её как EXE или desktop installer.
+- По решению владельца ручное тестирование переносится в последний этап: сначала закончить техническую стабилизацию, release preparation и документацию, затем отдать один финальный кандидат для прохождения обоих дел.
+- Следующий конечный шаг: release-preparation audit (README/status, launch instructions, version/license/release notes, tracked temp files). Не расширять scope, не менять `main`, не сливать PR и не выпускать 1.0 до последнего пользовательского gate.
