@@ -1821,3 +1821,13 @@ Next: finish CI/Visual smoke, then manually verify reload during a normal questi
 5. Зафиксировать дефекты только если они воспроизводятся; новые идеи отправлять в Backlog 1.1.
 
 **Не делать:** не сливать PR #180, не менять `main`, не расширять scope новыми механиками до завершения приёмки.
+
+
+## 2026-12-01 — CI повторно подтверждён на актуальном PR HEAD
+
+- PR #180: открыт; ветка `test/modal-keyboard-focus-audit`; HEAD `23cbb6694edafc8f49eea1f7aed0c8a16a75669f`; base `main`.
+- На этом точном SHA завершены успешно все workflow: Modal UX, Responsive, Thomas Promise Acceptance, Quality checks, Visual smoke, Quality gate (оба job).
+- Visual Smoke artifact `ghost-signal-visual-smoke` создан, 18.3 MB; содержит desktop/mobile screenshots.
+- `tests/alternate-endings.test.mjs` автоматически проверяет authored perfect/partial/failed ending selection для case 001 и case 002, а также социальное последствие нарушенного обещания. Это не доказывает ручное прохождение шести маршрутов.
+- Следующий обязательный шаг — ручная игровая приёмка обоих дел и всех шести концовок. Зафиксировать только воспроизводимые дефекты.
+- Не менять `main`, не сливать PR и не выпускать 1.0 до закрытия ручной приёмки.
