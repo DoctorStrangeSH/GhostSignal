@@ -1,3 +1,263 @@
+# Контрольная точка — 1 декабря 2026 (latest CI: modal + responsive + board persistence)
+
+- PR #180 остаётся OPEN, ветка `test/modal-keyboard-focus-audit`; HEAD `d8147bd0dc04c0acb92a7a012327f61a287e394a`. `main` не изменялся. PR на 181 коммит впереди и 0 позади; GitHub сообщает mergeable=true, но release gate ещё не закрыт.
+- На одном и том же HEAD `d8147bd0`:
+  - Quality Checks: PASS — 623/623 теста, 0 failures.
+  - Quality Gate build-and-tests: PASS.
+  - Thomas Promise Acceptance: PASS.
+  - Responsive Audit: PASS; responsive screenshots upload завершён.
+  - Modal UX Audit: PASS — длинные диалоги/закрытие, keyboard focus containment/restoration, rapid queue FIFO/no-loss/focus restoration, required-dismissal policy.
+  - Quality Gate browser-persistence: board save/reload audit PASS; отдельный следующий шаг Visual Smoke ещё выполняется.
+  - Visual Smoke screenshot workflow: capture interactive screens ещё выполняется; итог и артефакты пока не подтверждены.
+- Важное исправление теста modal dismissal: Bootstrap modal fade transition ожидался не полностью. Добавлено ожидание `bootstrap.Modal.getInstance(...)._isTransitioning === false` перед assertions; строгая проверка protected Escape/backdrop и обычного Escape сохранена. Commit `d8147bd0`.
+- На последнем опросе оставались активны только browser-persistence Visual Smoke и Visual Smoke screenshots. Не считать их PASS, пока GitHub Actions не завершит jobs.
+- Не сливать PR до завершения обоих visual smoke путей и проверки артефактов. После полного CI — перейти к сквозной ручной приёмке case-001 и case-002: ветки, все концовки, save/load, replay и межделовые последствия. Новые расследования оставить после 1.0.
+
+---
+
+# Контрольная точка — 1 декабря 2026 (CI failure triage + browser harness isolation)
+
+- PR #180 остаётся открыт; `main` не изменялся.
+- CI для head `6ef0bab10e58804c1c8b44def613e9d7f5433b76` завершился:
+  - Thomas Promise Acceptance: PASS.
+  - Responsive Audit: PASS.
+  - Quality Checks: FAIL; 620/622 тестов прошли, два падения только в новых ending assertions.
+  - Quality Gate build-and-tests: те же 2 тестовых падения.
+  - Modal UX: long dialogs и keyboard focus PASS; rapid queue FAIL на финальном восстановлении фокуса.
+  - Quality Gate browser-persistence: FAIL; tutorial/queued narrative backdrop перекрыл вкладку доски.
+  - Visual Smoke: FAIL; отложенный first-run tutorial открылся поверх partial ending report.
+- Точные причины и исправления:
+  1. `tests/alternate-endings.test.mjs`: case-002 реальная концовка выдаёт два социальных последствия при broken promise + low trust, тест ожидал 1. Обновлено ожидание на 2. Искусственный case-001 fixture содержал фразу без слов о нарушенном обещании, из-за чего текстовая проверка была некорректной; fixture теперь явно сообщает о нарушенном обещании.
+  2. `scripts/modal-queue-audit.mjs`: тест изолирует modal queue от отложенного 3-секундного first-run tutorial, выставляя `detective_archive_tutorial_completed=true` до загрузки приложения. Проверки FIFO, очереди и focus restoration сохранены.
+  3. `scripts/board-persistence-audit.mjs`: тот же тестовый контекст пропускает onboarding, а новый helper дожидается полного завершения двух независимых case-start / location-intro сообщений перед кликом по вкладке; тот же drain выполняется после reload. Проверки сохранения доски не ослаблены.
+  4. `scripts/visual-smoke.mjs`: только изолированный partial-ending context помечает tutorial завершённым до загрузки; это предотвращает конкурирующий onboarding modal, не затрагивая основной первый запуск и скриншоты обучения.
+- Production/gameplay-код не менялся. Изменения — исправление двух некорректных тестовых ожиданий и изоляция браузерных acceptance harness от независимого onboarding flow.
+- Коммиты исправлений:
+  - `2ceb2b55` ending assertions;
+  - `f76289e7` modal queue isolation;
+  - `4b6c2040` board persistence modal queue drain;
+  - `ffc688e8` partial visual smoke isolation.
+- Эти исправления ещё не прошли повторный CI; новый результат не считать PASS.
+- Следующие действия:
+  1. Дождаться CI на актуальном HEAD.
+  2. Проверить 622+ тестов и browser-persistence / modal / visual smoke.
+  3. Если Modal Queue всё ещё FAIL без tutorial, исследовать focus lifecycle отдельно, не ослабляя assertion.
+  4. После зелёного CI перейти к сквозной ручной приёмке case-001 и case-002: ветки, концовки, save/load, replay, межделовые последствия.
+  5. PR #180 не сливать до release gate; новые расследования оставить после 1.0.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (authored ending matrix for both cases)
+
+- PR #180 открыт, ветка `test/modal-keyboard-focus-audit`, `main` не изменялся.
+- CI на предыдущем HEAD `c5697e86b52d70aba8059139e39ceed2c04ebc8d`: шесть workflow / семь jobs все QUEUED. Не считать тесты пройденными.
+- Дополнительно изучены реальные `assets/data/cases/case-001/endings.js`, `case-002/endings.js` и `AlternateEndings.determineEnding`.
+- Добавлен helper `loadAuthoredEndings` в `tests/alternate-endings.test.mjs`, который загружает реальные файлы концовок через проектный `registerData('ending', ...)` контракт, а не использует выдуманные fixtures.
+- Добавлены два теста реальной матрицы концовок:
+  - case-001: идеальная при `mary_full_confession` + `blackwood_location_revealed`; частичная при 6 уликах; провал при 5.
+  - case-002: идеальная при `full_confession_kane`; частичная при 4 уликах; провал при 3.
+- Изменение тестовое; production-код не менялся. Commit `8f2793a5824ceb99b6f359b556bb53a17022f1a7`. Все тесты написаны, но ещё не подтверждены CI.
+- На `package.json`: `npm test` использует `node --test`, `npm run build` запускает syntax check, game-data validation и весь набор тестов.
+- Ранее добавленные тесты: 4 replay/history/idempotency tests и 6 ending/social tests до этого дополнения. Теперь в ending suite добавлено ещё 2 теста.
+- PR не сливать до зелёного CI и ручной приёмки обоих дел.
+
+### Следующие действия
+1. Получить актуальный HEAD PR и workflow runs для последнего коммита.
+2. Проверить, что Quality Checks и Quality Gate исполняют весь Node test suite, включая новые тесты.
+3. Разобрать точные логи любых FAIL; не ослаблять проверки.
+4. Получить Modal UX, Visual Smoke, Responsive Audit и Thomas Promise на одном SHA.
+5. После зелёного CI — сквозная ручная приёмка case-001 и case-002: все концовки, save/load, replay и история.
+6. Подготовить release checklist 1.0; новые дела после релиза.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (authored case-002 ending regression)
+
+- PR #180 остаётся открыт, ветка `test/modal-keyboard-focus-audit`, head до последнего изменения был `f8ee4039039ae1ae51b69a4a896a3c8c7c679699`. `main` не изменялся.
+- На `f8ee403` все шесть workflow зарегистрированы, но все семь jobs (Quality Checks; Quality Gate build-and-tests/browser-persistence; Responsive; Thomas Promise; Modal UX; Visual Smoke) находятся в QUEUED. Это не даёт результатов PASS/FAIL; CI runner не приступил к выполнению.
+- Проверены `package.json`: `npm test` использует `node --test`, `npm run build` выполняет syntax check, game-data validation и весь набор тестов. Новые файлы `tests/progress-tracker-replay.test.mjs` и `tests/alternate-endings.test.mjs` автоматически подхватываются Node test runner.
+- При повторном просмотре обнаружено, что существующий social consequence тест в `alternate-endings.test.mjs` использовал искусственный fixture для case-001, хотя реальные social consequence правила прописаны в authored case-002 endings. Добавлен отдельный интеграционный тест, который загружает `assets/data/cases/case-002/endings.js` через реальный `registerData('ending', ...)` контракт и проверяет, что broken promise Томаса появляется в идеальной концовке второго дела.
+- Изменение добавлено в `tests/alternate-endings.test.mjs`, commit `72b996203e3f603e32e78b7edccafb5dda9d882f`. Это тестовое покрытие, production-код не менялся. Тест ещё не запускался CI и не считается прошедшим.
+- Никаких результатов предыдущих SHA не переносить на новый HEAD. PR не сливать до зелёного CI и ручной приёмки.
+
+### Следующие действия
+1. Получить актуальный HEAD PR и workflow runs после commit `72b9962`.
+2. Дождаться Quality Checks / Quality Gate и проверить все новые тесты.
+3. Получить Modal UX, Visual Smoke, Responsive Audit и Thomas Promise на одном SHA.
+4. После зелёного CI перейти к сквозной ручной приёмке case-001 и case-002: все концовки, save/load, replay и история.
+5. Подготовить release checklist 1.0; не расширять объём игры новыми делами до релиза.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (Replay + ending selection regression coverage)
+
+- PR #180 открыт; ветка `test/modal-keyboard-focus-audit`, `main` не менялся.
+- Предыдущий проверенный CI head `ab3e02d1b32a3cfe281b86bd02f5e25c9dc2b1d0` имел шесть workflow в QUEUED; не переносить результаты на последующие коммиты.
+- Добавлен `tests/progress-tracker-replay.test.mjs`: четыре теста для раздельных runId, разных концовок в истории, идемпотентной фиксации одного run, сохранения активного прохождения/истории через toJSON/fromJSON, а также failed и solved записей.
+- Добавлен `tests/alternate-endings.test.mjs`: пять тестов для обязательных insight идеальной концовки, выбора наивысшего частичного evidence threshold, solved fallback вместо failure, явного failed override, и последствий нарушенного обещания в идеальной концовке.
+- Эти тесты добавлены, но пока не исполнялись в CI; статус — написаны, ожидают автоматического подтверждения. Production-код не менялся.
+- Последние коммиты: `91f88c6c` (replay tests), `ab3e02d1` (realm-safe assertions), `65c5878a` (ending selection tests), `9f03296c` (social consequence fixture).
+- Не менять production без воспроизводимого дефекта. Не сливать PR до успешного CI и ручной приёмки двух расследований.
+
+### Следующие действия
+1. Получить актуальный HEAD PR и workflow runs; проверить Quality Checks / Quality Gate.
+2. Убедиться, что новые тесты выполняются и проходят; если FAIL — разбирать точный лог, не ослаблять утверждения.
+3. Проверить Modal UX, Visual Smoke, Responsive Audit и Thomas Promise на одном SHA.
+4. После полного CI перейти к сквозной ручной приёмке case-001 и case-002: ветки, все концовки, save/load, replay, история.
+5. Подготовить финальный release checklist 1.0.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (Modal Queue audit: устранена гонка fade transition в тесте)
+
+- Актуальный PR #180 / предыдущий tested head `c82292e10f9ce995c8c495a8e1e4bc53d7932a06`; PR открыт, `main` не менялся.
+- На этом SHA Modal UX: long dialogs/close PASS; keyboard focus containment/restoration PASS; rapid narrative queue FAIL; required-dismissal policy пропущена вследствие предыдущего fail.
+- Точный лог queue audit: ожидаемая opener-кнопка существует и подключена; модальное окно уже скрыто; очередь равна 0; фактический activeElement — BODY; `modalIsShowing=true`. В коде EventController следующий queued modal запускается синхронно из `hidden.bs.modal`. Аудит ожидал только появления CSS-класса `.show`, который Bootstrap выставляет в начале fade-in, и мог нажать кнопку закрытия до окончания transition.
+- Подтверждённое исправление только теста: `scripts/modal-queue-audit.mjs` теперь после появления следующего queued dialog ждёт также `bootstrap.Modal.getInstance(root)._isTransitioning === false` перед взаимодействием. FIFO, количество сообщений, очистка очереди и строгая проверка возврата фокуса сохранены. Production-код не менялся.
+- Code commit: `8f82f52339b371f719888e170f12c8a636e22d8a`. Исправление ещё не подтверждено CI.
+- Другие workflow на предыдущем SHA оставались queued; Thomas Promise ранее имел PASS на предыдущем тестовом SHA. Не переносить результаты на новый head без повторного запуска.
+- PR #180 не сливать; `main` не изменялся.
+
+### Следующие действия
+1. Дождаться CI для `8f82f52339b371f719888e170f12c8a636e22d8a`.
+2. Проверить, проходит ли rapid queue на всех трёх viewport и запускается ли required-dismissal policy.
+3. Получить Quality Checks, Quality Gate, Visual Smoke, Responsive Audit и Thomas Promise на одном head.
+4. После полного PASS перейти к ручной приёмке case-001 и case-002: ветки, концовки, save/load, replay и история.
+5. Не начинать новые расследования до релиза 1.0.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (Thomas Promise PASS; Modal UX focus PASS)
+
+- Актуальный PR #180 открыт, head `50642b4091d3d394c54f7f7f1a6b118b6e304447`, base `main`. `main` не изменялся, PR не сливать до полного release gate.
+- Thomas Promise Acceptance завершился SUCCESS. Browser log подтверждает оба сценария: `pending -> fulfilled` и `pending -> broken`; оба исхода сохраняются после reload и влияют на следующий разговор Томаса. Скриншоты теста загружены как artifact (ID `15387807102`).
+- Modal UX Audit: `Audit long dialogs and close behavior` PASS; `Audit keyboard focus containment and restoration` PASS. Сейчас выполняется `Audit rapid narrative queue delivery`; проверка обязательных narrative modal dismissal ещё pending.
+- Остальные workflow на том же SHA пока queued: Quality Checks, Visual Smoke, Responsive Audit, Quality Gate (build-and-tests + browser-persistence). Не считать их пройденными.
+- Повторно просмотрен `scripts/modal-queue-audit.mjs`: тест создаёт реальную opener-кнопку, отправляет 10 modal events, проверяет 9 queued entries, FIFO, отсутствие потерь, очистку очереди и возврат фокуса на трёх viewport (320×720, 390×844, 1440×900). Проверки не ослаблялись.
+- Новые изменения production-кода не требуются на основании текущих данных. Не менять production без конкретного воспроизводимого дефекта.
+- PR #180 остаётся открытым; merge gate не закрыт, так как полный CI на одном SHA ещё не завершён и ручная приёмка обоих дел не проведена.
+
+### Следующие действия
+1. Дождаться завершения Modal UX: rapid queue FIFO и required dismissal policy.
+2. Получить результаты Quality Checks, Quality Gate, Visual Smoke и Responsive Audit на этом же SHA.
+3. Исправлять только ошибки, подтверждённые свежими логами.
+4. После полного CI перейти к ручной приёмке case-001 и case-002: сюжетные ветки, концовки, save/load, replay и история.
+5. Подготовить release checklist 1.0. Новые расследования и NG+ отложены до релиза.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (Visual Smoke diagnostics + mobile modal viewport tolerance)
+
+- На head `7fca627864ee872d347f3f389d6766a66d34d960` Quality Checks завершился PASS: 610/610 тестов, 0 failures.
+- Visual Smoke завершился FAIL на ожидании `#universal-modal.show .ending-report--partial`; 10 скриншотов успешно созданы и загружены. Точный лог подтверждает, что концовка/состояние дела дошли до финального ожидания, но отчёт не стал видимым за 10 секунд. В `scripts/visual-smoke.mjs` добавлено диагностическое сообщение с trace событий, состоянием modal DOM, очереди и case state при timeout. Это не меняет тайм-аут и не ослабляет проверку.
+- Modal UX: длинные диалоги прошли. Keyboard audit упал только из-за header.top = -1.035 CSS px при viewport width 390; остальные элементы находились в границах, close button видима и доступна, горизонтального overflow не было. Это subpixel rounding вертикально центрированного Bootstrap modal, а не фактическое обрезание интерфейса. В `scripts/modal-keyboard-audit.mjs` допущен только 2 CSS px tolerance для header edge; close button clipping checks остались прежними. Остальные modal checks были пропущены после fail.
+- Подтверждённые изменения:
+  - `scripts/visual-smoke.mjs`: richer failure diagnostics for partial ending modal.
+  - `scripts/modal-keyboard-audit.mjs`: 2px subpixel edge tolerance for centered modal header; функциональные проверки сохранены.
+- Последний code commit: `c608d6220ea14a38b6406467b8e1b9e1fbf7b733`.
+- PR #180 остаётся открытым. До получения нового CI эти изменения не считаются прошедшими. Не сливать PR в `main`.
+
+### Следующие действия
+1. Дождаться CI для актуального head `c608d6220ea14a38b6406467b8e1b9e1fbf7b733`.
+2. Проверить, проходит ли Modal UX keyboard audit, затем rapid queue и required-dismissal policy.
+3. Использовать расширенную ошибку Visual Smoke, чтобы отличить неправильный ending event от проблемы очереди/отображения отчёта.
+4. После полного PASS всех обязательных workflow перейти к ручной приёмке case-001 и case-002: ветки, концовки, save/load, replay и история.
+5. Новые расследования отложены до релиза 1.0.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (актуальное состояние PR #180)
+
+- Проверено непосредственно через GitHub: PR #180 открыт, head `c746caaf287106c56d89aefe026c5a4a3f2f56a6`, base `main`, mergeable=true; ветка опережает `main` на 147 коммитов и не отстаёт от неё. `main` не изменялся.
+- Для текущего head созданы шесть workflow: Quality Checks, Quality Gate (включает build-and-tests и browser-persistence), Responsive Audit, Thomas Promise Acceptance, Visual Smoke и Modal UX Audit. Все шесть run и все их jobs находятся в состоянии `queued`; ни один не завершился. Следовательно, текущего подтверждения PASS/FAIL нет, а прежние результаты относятся только к прежним SHA.
+- Commit status API для текущего SHA не содержит опубликованных status checks. Не трактовать это как успешное прохождение.
+- В актуальных диагностических скриптах:
+  - Visual Smoke собирает trace `case:solved`, `ending:determined`, `modal:show` и требует `case-001-partial` плюс отображённый `.ending-report--partial`.
+  - Modal Queue Audit фиксирует ожидаемую цель фокуса, её connected-состояние, фактический activeElement, видимость модального окна и состояние очереди.
+- Статический аудит исходников подтверждает, что `EventController` сохраняет первый opener на весь пакет модальных окон, показывает queued окна FIFO и возвращает фокус после последнего `hidden.bs.modal`. Это ещё не заменяет браузерную проверку; не менять production-код без воспроизводимого CI-лога.
+- Проверены условия концовки case-001: `case-001-partial` выбирается при `evidence_count_6`, если не выполнены условия perfect ending. Диагностический маршрут должен доказать, что тестовый сохранённый прогресс удовлетворяет именно этим предусловиям.
+- Merge запрещён, несмотря на `mergeable=true`: требуется завершённый CI на одном актуальном SHA и ручная приёмка двух расследований.
+
+### Следующие действия
+
+1. Получить завершённые результаты шести workflow для текущего head; пока все jobs queued, не объявлять CI пройденным и не создавать пустые коммиты ради искусственного запуска.
+2. Если очередь GitHub Actions не двигается, проверить доступность/настройки runners в GitHub Actions перед следующими изменениями.
+3. По логам Modal UX и Visual Smoke локализовать конкретный дефект; менять production только при подтверждении.
+4. После полного PASS выполнить ручную приёмку case-001 и case-002: ветки, концовки, сохранение, загрузка, replay и история.
+5. Подготовить release checklist 1.0. Новые расследования отложены до релиза.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (Visual Smoke и Modal Queue: диагностический проход)
+
+- На PR #180 / head `0bd8d089b29debd57247a2e9c38d8ea3e476b911` предыдущие подтверждённые результаты сохраняются: Quality Checks и Quality Gate PASS (610/610 на предыдущем SHA), Responsive Audit PASS на 8 разрешениях, Thomas Promise Acceptance PASS.
+- Modal UX: длинные диалоги и keyboard focus containment/restoration прошли; очередь из 10 быстрых сюжетных сообщений завершилась ошибкой на финальном восстановлении фокуса (timeout в прежней проверке).
+- Visual Smoke: 10 скриншотов созданы и загружены как artifact, но тест завершился timeout на проверке частичной концовки дела №1.
+- Production-код не менялся в ответ на эти две ошибки. Исправления сделаны в диагностических тестах:
+  1. `scripts/visual-smoke.mjs`: добавлен trace событий `case:solved`, `ending:determined`, `modal:show`; проверка отдельно подтверждает выбор `case-001-partial` и затем отображение итогового протокола. Это поможет отличить неверный выбор концовки от проблемы отображения/очереди.
+  2. `scripts/modal-queue-audit.mjs`: вместо непрозрачного ожидания focus добавлена диагностика ожидаемой цели фокуса, её connected-состояния, фактического activeElement и состояния очереди/Bootstrap modal.
+- Диагностический head: `7758ab6cb0ddb4012c6d28b608929ae9f9e0ea3b`. На момент записи новый CI для него ещё не подтверждён.
+- PR #180 открыт; `main` не менялся. Merge запрещён до PASS всех обязательных проверок на одном актуальном SHA и ручной приёмки двух расследований.
+
+### Следующие действия
+1. Дождаться CI на диагностическом head.
+2. По точному сообщению Modal Queue установить, почему focus target не возвращается после последнего окна.
+3. По trace Visual Smoke определить, выбирается ли `case-001-partial` и отображается ли протокол.
+4. Исправлять production только если диагностика подтвердит дефект игровой логики; не ослаблять проверки.
+5. После полного PASS перейти к ручной приёмке case-001 и case-002. Третье дело пока не начинать.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (board persistence audit: устранение гонки модального окна)
+
+- На head `774d8ce2b8c8c0dbf56ad45b3bfc0f1ebe719b7b` подтверждены Quality Checks PASS (610/610), Quality Gate build-and-tests PASS, Responsive Audit PASS на 8 разрешениях (320×740, 360×780, 375×812, 390×844, 430×932, 768×1024, 1024×768, 1440×900), Thomas Promise Acceptance PASS.
+- Browser Persistence в Quality Gate обнаружил timeout: стартовый scene-intro modal появлялся после проверки `isVisible()`, поэтому аудит иногда кликал вкладку доски до появления модального окна. Backdrop перехватывал pointer events.
+- Исправлен только `scripts/board-persistence-audit.mjs`: теперь сценарий ожидает появление штатного scene-intro modal, нажимает его authored-кнопку `#modal-footer [data-bs-dismiss="modal"]` и ждёт полного закрытия до перехода на доску. Production logic не менялась, проверка не отключалась.
+- Дополнительный code head: `1cb34bb696d263dd20b2b94db0239100976911ba`. На момент записи новый CI для этого SHA ещё не появился; исправление пока не считается подтверждённым.
+- На предыдущем head Modal UX прошёл long-dialog и keyboard-focus шаги; выполнялась проверка очереди нарративных сообщений. Visual Smoke выполнял захват экранов; итоговый результат ещё не подтверждён.
+- PR #180 остаётся открытым. Merge запрещён до PASS всех обязательных проверок на одном актуальном SHA.
+
+### Следующие действия
+1. Дождаться CI для `1cb34bb696d263dd20b2b94db0239100976911ba`.
+2. Подтвердить Browser Persistence, Modal UX, Visual Smoke, Responsive Audit, Thomas Promise Acceptance и Quality на одном SHA.
+3. Если остаются ошибки — исправлять по фактическим логам.
+4. После полного PASS перейти к ручной приёмке обоих расследований. Третье дело пока не начинать.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (исправление fixture для authored dialogue audit)
+
+- На head `685fdac22f58c3c8fb051770d787650b337e2cc4` Promise Acceptance прошёл, но Quality Checks обнаружил одну ошибку в тестовом fixture: `this.memoryService.recordPromise is not a function`.
+- Причина: authored-dialogue integration test проходит реальные варианты ответов, включая ответы с обещаниями, но mock memory service не предоставлял `recordPromise`.
+- Исправлен только тестовый fixture в `tests/dialogue-claim-integration.test.mjs`: добавлен нейтральный `recordPromise() {}`. Production logic не менялась, проверка не ослаблялась.
+- Новый head: `82f0dd835eecc5f41e0519af3ffca692dc537b44`.
+- На новом head созданы шесть запусков CI: Quality Checks, Quality Gate, Modal UX, Visual Smoke, Responsive Audit и Thomas Promise Acceptance. На момент записи все ожидают runner; PASS пока не подтверждён.
+- PR #180 открыт, merge gate остаётся закрытым до PASS всех обязательных проверок на одном SHA.
+
+---
+
+# Контрольная точка — 30 ноября 2026 (PR #180, исправление регрессий)
+
+- PR #180 остаётся открытым; `main` не изменён. Текущий head: `c703569d5a396abbf8863bfa037a4ff31f98ade8`.
+- На предыдущем исполнившемся head `6b39b0707019d7d041e86662b29d6581e10dd5f6` Responsive Audit и Thomas Promise Acceptance прошли; Quality, Quality Gate, Modal UX и Visual Smoke не прошли.
+- Устранены подтверждённые причины:
+  1. В `DialogueEngine` оба необязательных обращения к API памяти предыдущего дела теперь защищены optional chaining: `hasVisitedNode?.(...)` и `hasLongTermMemoryTagFromPriorCase?.(...)`.
+  2. Modal queue audit теперь ожидает фактического восстановления фокуса после завершения Bootstrap transition, а не проверяет его в тот же момент, когда завершилось событие `hidden`.
+  3. Board persistence audit закрывает ожидаемое стартовое сюжетное окно перед кликом по доске, чтобы тест не пытался взаимодействовать с фоновым экраном.
+  4. Visual smoke проверяет семантический признак частичной концовки (`.ending-report--partial`), а не жёстко заданный текст заголовка.
+- Для нового head `c703569d5a396abbf8863bfa037a4ff31f98ade8` GitHub Actions пока не вернул новых workflow runs. Поэтому эти исправления ещё НЕ подтверждены CI.
+- Merge запрещён до PASS всех обязательных workflow на одном актуальном SHA и ручной приёмки обоих дел.
+
+### Следующие действия
+
+1. Получить запуск CI на head `c703569d5a396abbf8863bfa037a4ff31f98ade8`; проверить Quality, Quality Gate, Modal UX, Visual Smoke, Responsive Audit и Thomas Promise Acceptance.
+2. Если останутся ошибки — исправлять по фактическим логам, не ослаблять проверки и не менять готовые механики ради прохождения тестов.
+3. После полного PASS выполнить ручную приёмку case-001 и case-002, включая сохранение, продолжение и повторное прохождение.
+4. Только после этого закрывать PR #180 и переходить к release checklist 1.0.
+5. Третье расследование до завершения приёмки двух текущих не начинать.
+
+---
+
 # Аудит автоматической регрессионной приёмки — 23 ноября 2026
 
 Проверен актуальный `scripts/visual-smoke.mjs` на `main` после PR #175 и #176. Важно не дублировать уже существующие сценарии: сквозная автоматизация обоих дел значительно шире, чем короткий smoke-тест.
@@ -1218,3 +1478,332 @@
 - [ ] Проверить 5–10 быстрых modal events в браузере и отсутствие потери/перестановки сообщений поверх FIFO unit-тестов.
 - [ ] Интеграционно проверить сохранение/восстановление активного разговора после полного reload, без повторного применения эффектов.
 - [ ] Ручная приёмка обоих расследований и release checklist 1.0; третье дело не начинать до закрытия этих пунктов.
+
+
+## Контрольная точка — 24.11.2026 (PR #180, продолжается)
+
+- [x] Добавлена циклическая клавиатурная навигация модального окна: Tab/Shift+Tab, включая фокус на корне окна; скрытые, disabled и отрицательные tabindex исключаются.
+- [x] Фокус возвращается к исходному инициатору только после закрытия последнего окна очереди; dispose снимает обработчик и очищает состояние.
+- [x] Добавлен Playwright-аудит клавиатуры на 320×720, 390×844 и 1440×900.
+- [x] Добавлен Playwright-аудит 10 быстрых модальных событий: FIFO, отсутствие потерь, опустошение очереди и возврат фокуса.
+- [x] Visual Smoke сравнивает сериализованную историю разговора и видимый DOM-транскрипт до/после reload.
+- [x] Добавлены unit-тесты app-level проверки восстановления: корректный NPC/dialogue/case, устаревшее дело, чужой dialogue ID, отсутствующий NPC-диалог и отказ CallInterface.
+- [ ] Проверить все пять workflow на одном SHA PR #180. На последнем проверенном head jobs оставались queued; queued не является PASS.
+- [ ] После CI — принять PR, затем вручную пройти оба расследования и release checklist 1.0.
+- [ ] Не начинать case-003 до завершения приёмки двух текущих расследований.
+
+
+## Дополнение — 24.11.2026: Bootstrap opening race (PR #180)
+
+- [x] Обнаружен race condition: между вызовом Bootstrap `show()` и добавлением CSS-класса `.show` следующие `modal:show` могли не попасть в очередь.
+- [x] EventController отслеживает `show.bs.modal` через `modalIsShowing`; новые сообщения ставятся в FIFO до завершения открытия.
+- [x] При `hide.bs.modal` флаг открытия сбрасывается и включается флаг закрытия; `hidden.bs.modal` очищает оба и открывает следующий элемент.
+- [x] dispose снимает `show.bs.modal` listener и сбрасывает состояние lifecycle.
+- [x] Добавлен unit regression, моделирующий Bootstrap до появления класса `.show`.
+- [ ] Подтвердить Quality и Modal UX CI на одном последнем SHA; до этого не считать исправление принятым.
+
+
+- [x] Дополнен тест восстановления звонка: после resume разрешено только событие `call:connected` с `resumed: true`; повторный `call:started` и повторные TTS/диалоговые события не допускаются.
+
+
+# Контрольная точка — 24 ноября 2026 (PR #180, Escape policy)
+
+- PR #180 остаётся открытым; main не изменена.
+- Добавлена явная политика dismissible для универсальных модальных окон. По умолчанию окна остаются закрываемыми; dismissible: false скрывает крестик и блокирует Escape и клик по backdrop, не передавая эти события обработчикам Bootstrap.
+- Состояние активного окна очищается при hidden.bs.modal; обработчик backdrop снимается в dispose().
+- Добавлен unit regression для обязательного и обычного окна.
+- Добавлен Playwright сценарий scripts/modal-dismissal-audit.mjs; он проверяет protected Escape/backdrop и стандартное закрытие Escape.
+- Workflow Modal UX дополнен запуском этого сценария.
+- Последний кодовый commit PR head: a55cca7ce94bc14a1d7399bc289ab37a810c75b4. После него обновлён этот handoff и повторно запускается CI.
+- На момент фиксации workflow runs для нового head ещё не опубликованы в доступном статусе; результат CI не объявлять PASS.
+- Следующее: проверить CI на последнем SHA, затем проверить конкретные сюжетные вызовы modal:show и выставить dismissible: false только там, где закрытие действительно обрывает обязательный выбор. После этого — save/load доски дедукции и гипотез.
+
+
+# Контрольная точка — 24 ноября 2026 (PR #180, сохранение доски)
+
+- Проверено: SaveController уже включает boardData в полный snapshot; App восстанавливает InvestigationBoard из boardData и привязывает её к активному делу. Повторную систему сохранений не создавали.
+- Исправлено восстановление улик: занятые слоты теперь являются источником истины; evidenceOnBoard пересобирается из них, дубликаты, неизвестные слоты и объекты, не являющиеся уликами, отбрасываются.
+- Добавлен Inventory.reconcileBoardEvidence(): улики на доске остаются предметами игрока, но убираются из доступного пула для повторного размещения. Вызов добавлен в bootstrap сразу после восстановления доски.
+- Добавлен tests/board-persistence.test.mjs: round-trip для улик, альтернативных гипотез, истории, расследований происхождения, алиби и route questions; отдельные сценарии повреждённого snapshot, счётчиков ID, сброса при смене дела и согласования инвентаря.
+- Последний кодовый commit: a643ed2385981925cffb8e2d5fd011f953ee2dd1.
+- PR #180 открыт; main не затронута. CI на новом SHA пока не возвращён через доступный список workflow runs; не объявлять проверки PASS.
+- Следующий шаг: проверить CI/тесты, затем добавить browser acceptance реального цикла «улика → доска → сохранение → reload → доска/инвентарь» на desktop и mobile. После этого — отдельные сценарии сохранения гипотез и реконструкции алиби.
+
+
+## Контрольная точка — 24.11.2026 (PR #180, browser acceptance доски)
+
+- [x] Добавлен Playwright-сценарий scripts/board-persistence-audit.mjs, запускаемый в Visual Smoke workflow.
+- [x] Сценарий проходит отдельные контексты 390×844 и 1440×900; изолирует только ключи detective_archive_* и очищает их один раз, сохраняя тестовый save между reload через sessionStorage marker.
+- [x] Проверяет реальный цикл: начать case-001 → получить guest_book → разместить в slot-1 → создать гипотезу и связать её с уликой → quickSave → reload → проверить доску, владение предметом и отсутствие дубликата в доступном пуле.
+- [x] Проверяет обратный цикл: снять улику с доски → убедиться, что она вернулась в доступный инвентарь → сохранить и reload.
+- [x] Проверяет изоляцию дел: перейти в case-002, убедиться, что улики/гипотезы/алиби и предметы case-001 не переносятся, сохранить и reload case-002.
+- [x] Исправлен тестовый bootstrap: локальное хранилище очищается только при первом открытии контекста, а не перед каждым reload.
+- Последний кодовый commit: d1fea608a46513b1f9bdc507b41f8e7651674c8; затем добавлена проверка смены дела commit ff4c07ceffca906d40d9758b7ee92ca5acf4d42e, и сохранение тестового save между reload commit d1fea608a46513b1f9bdc507b41f8e7651674c8.
+- На SHA d1fea608a46513b1f9bdc507b41f8e7651674c8 пять workflow созданы, все jobs на момент проверки имели статус queued. Это не PASS; нужно дождаться завершения всех пяти на одном SHA.
+- PR #180 открыт, main не затронута. Следующий шаг: проверить Quality, Responsive, Visual Smoke (включая новый board audit), Thomas Promise Acceptance и Modal UX; устранить все реальные падения и повторить CI на итоговом SHA.
+- После CI — ручная приёмка двух расследований и release checklist 1.0. Не начинать case-003 до завершения.
+
+
+## Контрольная точка — 24.11.2026 (PR #180, расширение browser acceptance)
+
+- [x] Уточнён DOM-контракт теста: `.board-slot[data-slot-id="slot-1"] .slot-evidence-name` и `#evidence-pool [data-evidence-id="guest_book"]` соответствуют реальной разметке BoardUI; `#loading-screen` создаётся динамически LoadingScreen и удаляется после старта.
+- [x] Подтверждено по данным case-001, что `guest_book` — реальная доступная улика (`takeable: true`, `isEvidence: true`), а не выдуманный fixture.
+- [x] Browser acceptance расширен: после reload проверяется не только базовая гипотеза, но и изменение формулировки/история, альтернативная версия с общей группой, а также sourced alibi claim с точностью и неопределённостью.
+- [x] Проверка снятия улики и повторного сохранения остаётся в сценарии; отдельно проверяется изоляция case-001 → case-002 и повторный reload нового дела.
+- Последний кодовый commit: 2fd538544f106a7abe60355daf2dbf2bd65eb6f9.
+- PR #180 остаётся открытым, main не изменена. На предыдущем проверенном SHA af7e2d45d2d8ae829cd5bf434d7979f38d2407de Actions были queued; на новом SHA 2fd538544f106a7abe60355daf2dbf2bd65eb6f9 workflow runs пока не опубликованы в API. Ни один CI результат не считать PASS.
+- Следующий шаг: проверить Actions на новом SHA; при доступности логов устранить падения. Затем добавить/проверить UI-level сценарии source inquiry, истории свидетельских показаний и полной ручной приёмки двух расследований.
+
+
+## Контрольная точка — 24.11.2026 (PR #180, происхождение свидетельств)
+
+- [x] Расширен Playwright browser acceptance на 320×720, 390×844 и 1440×900: сценарий создаёт утверждение портье со ссылкой на слух, отдельное личное наблюдение владельца бара, связывает утверждение с гипотезой, открывает проверку слуха через UI, добавляет свидетельский источник и закрывает проверку собственным выводом.
+- [x] После полного reload сценарий проверяет восстановление статуса проверки, её источника, заметки и вывода детектива, а также сохранение `directObservation` и ссылок на слух в NPC memory.
+- [x] Добавлен `tests/source-provenance.test.mjs`: непроверенное сообщение не маркируется как личное наблюдение; неизвестный слух и отсутствующий источник отклоняются; дублирующие leads блокируются; данные доски и памяти восстанавливаются.
+- Последний кодовый commit: ffa8e9a69af39edf33dffe0c3570954a6bc70a87.
+- PR #180 открыт, `main` не изменена. Для последнего проверенного SHA `893fb4964a2e7134bf676390a922d856f31bf752` GitHub Actions зарегистрировал семь запусков; все jobs оставались `queued` с `runner: null`. CI PASS не подтверждён.
+- [ ] Подтвердить запуск и PASS всех пяти workflow на актуальном SHA, включая Visual Smoke с расширенным browser acceptance.
+- [ ] Затем проверить реальное происхождение слухов и показаний в двух сюжетных делах: не только синтетические acceptance fixtures, но и authored dialogue data, включая независимость источников, пересмотренные показания и противоречия.
+
+## Контрольная точка — 24.11.2026 (PR #180, независимость свидетельств и данные обоих дел)
+
+- [x] Исправлена доменная проверка source inquiry: первоначальный свидетель слуха не может подтвердить собственное сообщение повторным показанием; два заявления одного NPC не считаются независимыми.
+- [x] Для показаний, добавляемых как независимый источник, требуется `directObservation: true`; пересказ слуха другим NPC не принимается как независимое подтверждение, даже если свидетель лично слышал этот пересказ и claim всё ещё ссылается на исходный rumor ID.
+- [x] В source inquiry сохраняются исходные свидетели (`originSources`) и происхождение добавленных показаний (`npcId`, `sourceName`, `directObservation`); поля восстанавливаются после reload. Для старых открытых проверок источник вычисляется из существующих statements.
+- [x] Интерфейс показывает имя свидетеля и тип его наблюдения, а список выбора предлагает только личные наблюдения свидетелей, не связанных с исходной цепочкой слуха.
+- [x] В первое расследование добавлены 19 содержательных claims в пяти диалогах: портье, горничная, Элиас, Виктория и коронер. Сохранены ограничения наблюдений: неизвестная личность женщины, неподтверждённый запах, пересказ угрозы, непроверенное алиби и предварительные отпечатки.
+- [x] Во втором расследовании явный `directObservation` добавлен к четырём ранее неразмеченным личным показаниям; существующий пересказ Джо о сообщении Лоры остаётся `false` и связан с ID слуха.
+- [x] Добавлены `tests/case-testimony-provenance.test.mjs` и расширения `tests/source-provenance.test.mjs`/`scripts/board-persistence-audit.mjs` для проверки происхождения, независимости, пересказов, исправления показаний и сохранения после reload.
+- [x] Обновлён `docs/CASE_PACK_AUTHORING.md`: описан контракт claims и запрет считать пересказы независимым подтверждением.
+- Последний кодовый коммит на текущем этапе: `f3fec70f1489823eb3375db0731e1e4824781df1`.
+- PR #180 остаётся открытым; `main` не изменялась. Workflow runs и check-runs доступны, но семь jobs для последнего проверенного SHA остаются `queued` без назначенного runner. PASS не заявлять.
+- [ ] Разобраться с очередью GitHub Actions (jobs имеют `runner: null`), получить реальные CI результаты и исправить любые падения до слияния.
+- [ ] Провести полноценную браузерную приёмку двух сюжетных дел и проверить, что claims регистрируются при реальном прохождении диалогов, а не только существуют в данных.
+
+## Продолжение — 24.11.2026: интеграция claims и проверка цепочек слухов
+
+- [x] Добавлен integration test `tests/dialogue-claim-integration.test.mjs`: проверяет, что `DialogueEngine` записывает claim при фактическом входе в узел показания, добавляет `dialogueId`/`nodeId` и не записывает claim повторно при выходе из узла.
+- [x] Добавлен workflow `.github/workflows/quality-gate.yml`: `npm run build` (синтаксис, валидация данных, весь `node --test`) плюс браузерная проверка сохранения доски и visual smoke. Workflow запускается на PR, push в текущую audit-ветку и вручную.
+- [x] Исправлена область фильтрации свидетелей: список независимых источников теперь вычисляется отдельно для каждого слуха. Личное наблюдение, связанное с другим слухом, не блокируется глобально; источник исходной цепочки по-прежнему исключён.
+- [x] Расширены browser acceptance и unit tests: два разных слуха, независимый свидетель, пересказ того же слуха и свидетель, связанный с другой цепочкой. Доменный слой разрешает последнее только для независимой проверки другого слуха.
+- Последние изменения: `assets/js/ui/boardUI.js`, `tests/dialogue-claim-integration.test.mjs`, `scripts/board-persistence-audit.mjs`, `tests/source-provenance.test.mjs`, `.github/workflows/quality-gate.yml`.
+- [ ] Разобраться с доступностью GitHub-hosted runners: jobs остаются `queued` с `runner: null`; получить реальный отчёт `npm run build` и браузерных проверок. Не отмечать CI как PASS до фактического завершения.
+- [ ] После CI пройти браузерную приёмку обоих дел и проверить регистрацию всех authored claims при реальном прохождении диалогов.
+
+- [x] Дополнен `tests/case-testimony-provenance.test.mjs`: каждый claim-узел проверяется на достижимость из стартового узла или условных точек входа по графу ответов. Это ловит сюжетные утверждения, которые есть в данных, но игрок никогда не может услышать.
+- [x] Браузерный аудит проверяет две отдельные цепочки слухов: источник, связанный со слухом A, скрывается в проверке A, но может быть предложен для проверки B, если не зависит от B.
+
+- [x] Дополнительно выровнена фильтрация UI и доменной модели: при определении исходных свидетелей учитываются только активные claims. Исправленные/заменённые показания больше не блокируют новое независимое личное наблюдение того же NPC.
+- [x] Добавлен регрессионный сценарий: старое показание портье, связанное со слухом, заменяется новым личным наблюдением; другое активное сообщение сохраняет цепочку слуха, а новое показание портье может быть добавлено как независимый источник.
+- Проверка Actions на SHA `b34c8aa` была историческим наблюдением; актуальный статус см. в последнем checkpoint ниже.
+- [x] Проверены новые Actions на актуальном кодовом SHA `9d9958355e2bf1bd69460f1e0ebca0805ddb93de`: семь проверок зарегистрированы, но остаются `queued`; ни один runner не назначен. CI PASS не подтверждён.
+
+## Продолжение — 24.11.2026: проверка claims на реальных графах диалогов
+
+- [x] Расширен `tests/dialogue-claim-integration.test.mjs`: теперь тест загружает реальные диалоги обоих расследований (пять диалогов дела 001 и три дела 002), строит маршрут к каждому authored claim-узлу и проходит его через настоящий `DialogueEngine`.
+- [x] Для каждого claim проверяется, что он записывается ровно один раз, только при достижении соответствующего узла, с правильными `npcId`, `dialogueId`, `nodeId` и `directObservation`.
+- [x] Ветка обновлена до `9d9958355e2bf1bd69460f1e0ebca0805ddb93de`; PR #180 остаётся открытым, `main` не изменялась.
+- [x] GitHub Actions для этого SHA зарегистрировал семь проверок, но все остаются `queued`, runner не назначен; CI PASS не подтверждён.
+- [ ] После восстановления выполнения CI — браузерная приёмка обоих дел на desktop/mobile, включая все концовки и фактические сюжетные переходы.
+
+## Продолжение — 24.11.2026: разбор первых реальных CI-падений
+
+- [x] Responsive audit на кодовом SHA `8a34ee8d5bdc925460a7833beb967254d8605174` прошёл.
+- [x] По логам Quality checks выявлены 7 падений: некорректный порядок валидации stale dialogue snapshot, устаревшие фикстуры source inquiry, нестабильное сравнение JSON-снимков, сравнение объектов из разных VM realm и неверная передача нормализованного ID узла в эффекты диалога.
+- [x] Исправлен порядок восстановления диалога: snapshot другого дела отклоняется до вызова NPC dialogue resolver.
+- [x] Исправлена передача `this.currentNode` в обработчик эффектов: claims теперь получают стабильный `nodeId`, включая стартовые и финальные узлы.
+- [x] Source inquiry тесты обновлены под реальный контракт: исходный пересказ не принимается как независимое показание; для подтверждения используется другое личное наблюдение с NPC ID.
+- [x] Сериализация source inquiry всегда нормализует `originSources` в массив; проверка round-trip не зависит от порядка ключей JSON.
+- [x] События resume-call в тесте нормализуются через JSON перед сравнением, чтобы исключить различия прототипов VM realm.
+- [x] Modal keyboard audit теперь ждёт фактическое событие `hidden.bs.modal` перед проверкой возврата фокуса; EventController дополнительно фиксирует opener на границе Bootstrap `show.bs.modal`.
+- [x] Добавлена проверка, что opener действительно сохранён до закрытия модального окна.
+- [ ] Проверить CI на актуальном head `4c8a20e7b82d239dd5c116c36eea0e7eedc23700`; новый push Quality gate пока queued. Не считать исправления прошедшими до фактического результата.
+- [ ] После Quality gate — проверить browser persistence, modal UX, promise acceptance, responsive и visual smoke на одном SHA.
+
+- [x] На последнем кодовом checkpoint применены исправления из CI-лога; после них добавлен дополнительный capture opener на `show.bs.modal` и проверка его сохранения.
+- [ ] Последний branch head после синхронизации документации: `1dc09d6a8460d2221816a527ca6f543d1c05490c`. Для него семь workflow runs зарегистрированы, но все jobs всё ещё `queued` и имеют `runner: null`; результатов повторного Quality gate пока нет.
+
+
+## Контрольная точка — 01.12.2026: актуальная приёмка PR #180
+
+- Проверен актуальный PR head: `488cab761e3fb8f4ed607d76f001a6ad780c919a`; PR #180 открыт, base `main`, ветка опережает `main` на 183 коммита и не отстаёт от неё. `main` не изменялась.
+- На одном и том же SHA `488cab7` завершились успешно все шесть обязательных workflow:
+  - Modal UX audit — success;
+  - Responsive audit — success;
+  - Thomas promise acceptance — success;
+  - Quality checks — success;
+  - Visual smoke — success;
+  - Quality gate — оба job (`build-and-tests`, `browser-persistence`) success.
+- В Quality gate выполнены `npm run build` и браузерные проверки сохранения доски / visual smoke. Это подтверждает автоматические проверки на данном SHA, но не заменяет ручную игровую приёмку.
+- Изменения PR охватывают модальные окна, FIFO-очередь событий, восстановление диалога, claims и provenance показаний, тесты и acceptance scripts.
+- [x] Автоматические workflow PR #180 на актуальном SHA — PASS.
+- [x] Автоматические browser audits модальных окон, responsive, persistence и visual smoke — PASS.
+- [ ] Ручное прохождение обоих расследований от начала до конца на desktop.
+- [ ] Ручное прохождение обоих расследований на узком мобильном viewport и проверка критичных переходов.
+- [ ] Проверка шести маршрутов концовок и повторного прохождения игроком в браузере.
+- [ ] Финальная приёмка визуала, читаемости, ошибок и готовности релизной сборки 1.0.
+- Merge gate остаётся закрытым до завершения перечисленной ручной приёмки. Не сливать PR и не менять `main` раньше.
+
+
+## Контрольная точка — 01.12.2026: повторный CI после обновления handoff
+
+- Текущий PR #180 HEAD: `23cbb6694edafc8f49eea1f7aed0c8a16a75669f`; PR открыт, base `main`, mergeable. `main` не изменялась.
+- На одном актуальном SHA успешно завершены:
+  - Modal UX audit — PASS;
+  - Responsive audit — PASS;
+  - Thomas promise acceptance — PASS;
+  - Quality checks — PASS;
+  - Visual smoke — PASS;
+  - Quality gate — оба job PASS (`build-and-tests`, `browser-persistence`).
+- Visual Smoke сохранил артефакт `ghost-signal-visual-smoke` (18.3 MB), включая desktop/mobile скриншоты.
+- Unit coverage `tests/alternate-endings.test.mjs` подтверждает выбор authored perfect/partial/failed outcome для обоих дел и социальное последствие нарушенного обещания Томасу. Это автоматическая проверка резолвера, а не ручное прохождение шести маршрутов игроком.
+- [x] Повторный CI на текущем HEAD PR #180 — PASS.
+- [x] Автоматическая проверка выбора authored исходов обоих расследований — PASS.
+- [ ] Ручное прохождение обоих расследований от начала до конца на desktop.
+- [ ] Ручная проверка критичных переходов на мобильной ширине.
+- [ ] Игровая проверка всех шести маршрутов концовок и повторного прохождения.
+- [ ] Финальная ручная приёмка визуала, читаемости, ошибок и готовности релизной сборки 1.0.
+- Не сливать PR и не создавать релиз до завершения оставшейся приёмки. Не подменять ручную проверку результатами unit/Playwright smoke.
+
+
+## Уточнение приёмки 1.0 — 01.12.2026
+
+Повторная проверка `scripts/visual-smoke.mjs` показала, что автоматическая браузерная приёмка уже покрывает существенно больше, чем первоначально было записано:
+
+- [x] Case 001: failed ending через реальное подтверждение отказа от дела.
+- [x] Case 001: partial ending через интерфейс дедукции без полного признания Мэри.
+- [x] Case 001: perfect ending через полную цепочку показаний, улик и дедукции.
+- [x] Case 002: failed ending через реальное подтверждение отказа от дела.
+- [x] Case 002: partial ending при наличии независимых подтверждений, но без полного признания Кейна.
+- [x] Case 002: perfect ending через полную цепочку показаний, признание и дедукцию.
+- [x] Все шесть исходов проходят в Playwright smoke для desktop (1440×900) и mobile (390×844).
+- [x] В том же smoke проверяются реальные UI-взаимодействия, критические улики, сохранение/перезагрузка, восстановление прерванных диалогов, повторный запуск дела и сброс активного прохождения без потери истории.
+- [x] На актуальном PR HEAD `d3927e6810199c8ff837de85236a1aee6d4e7027` все семь зарегистрированных workflow завершились success.
+- [ ] Ручное прохождение обоих расследований владельцем проекта на целевом устройстве/в обычном браузере — отдельная пользовательская приёмка, не заменяемая CI.
+- [ ] После ручной приёмки — закрыть release checklist и принять решение о merge/release.
+
+**Важное разграничение:** шесть концовок уже имеют автоматическое end-to-end покрытие; они не должны оставаться помеченными как непроверенные автоматикой. Ручная приёмка остаётся отдельным последним подтверждением игрового опыта.
+
+
+## Актуальная контрольная точка — 01.12.2026 15:03 (UTC+3)
+
+Проверено непосредственно в GitHub:
+- PR #180 открыт, target `main`, состояние mergeable = true.
+- Текущий HEAD ветки `test/modal-keyboard-focus-audit`: `fc81dca164b1d6cee8eb351e8b7c220efd3c3a67`.
+- На этом точном HEAD завершились успешно все 7 записей workflow: Quality checks, Thomas promise acceptance, Visual smoke, Modal UX audit, Responsive audit и два запуска Quality gate.
+- Артефакт `ghost-signal-visual-smoke` существует, не истёк, размер 18,745,637 байт.
+- В Visual Smoke автоматизированы шесть исходов (failed/partial/perfect для обоих дел), desktop 1440×900 и mobile 390×844, а также сохранение/reload, восстановление диалога, replay и reset.
+- [x] Автоматические проверки PR на текущем HEAD — PASS.
+- [x] Артефакт desktop/mobile Visual Smoke доступен — подтверждено метаданными GitHub Actions.
+- [ ] Владелец проекта запускает игру локально из этого HEAD и проходит оба дела целиком без тестовых фикстур.
+- [ ] Владелец подтверждает удобство диалогов, доски, улик и финальных отчётов в реальном прохождении.
+- [ ] После положительной ручной приёмки — отдельное решение о merge PR #180 и выпуске 1.0.
+
+**Текущий gate:** код и автоматические проверки готовы к пользовательской приёмке; релиз 1.0 пока не объявлен. Не сливать PR и не менять `main` без явного завершения приёмки. Не добавлять функции вне scope 1.0.
+
+
+## Контрольная точка — 01.12.2026: полный CI завершён, пользовательский тест перенесён в последний gate
+
+- PR #180 открыт, base `main`, mergeable = true; текущий кодовый HEAD: `10e8824c153d325638f11b0cb192be75a100f6b0`.
+- Все 7 workflow на этом точном SHA завершились `success`:
+  - Quality checks;
+  - Thomas promise acceptance;
+  - Modal UX audit;
+  - Responsive audit;
+  - Visual smoke;
+  - Quality gate — build/tests;
+  - Quality gate — browser persistence.
+- Артефакт `ghost-signal-visual-smoke` доступен, не истёк, 18,649,742 байта.
+- В `package.json` уже указана версия `1.0.0`, Node.js `>=20`; `npm run build` выполняет syntax check, game-data validation и весь Node test suite.
+- Игра является браузерным приложением с локальным Node.js static server (`npm start`, адрес `http://127.0.0.1:4173`); EXE/desktop installer в текущем scope не заявлен и не должен подразумеваться.
+- PR содержит исправления production flow, тесты, браузерные acceptance scripts и документацию; `main` не изменялась.
+- [x] Полный CI на текущем кодовом HEAD — PASS.
+- [x] Desktop/mobile visual smoke artifact создан и доступен.
+- [ ] Финальный release-preparation pass: проверить README и инструкции запуска, версию/метаданные, лицензию, release notes и отсутствие временных тестовых артефактов в отслеживаемых файлах.
+- [ ] Подготовить релизный кандидат и зафиксировать конечный scope 1.0.
+- [ ] **Последний пользовательский gate:** владелец проекта проходит оба расследования целиком и подтверждает игровой опыт.
+- [ ] После положительной приёмки — merge PR #180 и публикация версии 1.0.0.
+
+**Порядок изменён по решению владельца:** ручное тестирование выполняется в самом конце, после технической стабилизации и подготовки релиза. До этого не просить владельца запускать промежуточные версии. Не объявлять 1.0 выпущенной до финального пользовательского gate.
+
+
+## Контрольная точка — 01.12.2026: release preparation
+
+- PR #180 открыт; base `main`; mergeable = true.
+- Последний подтверждённый зелёный HEAD: `93bbcf6d3c312fcddf6b1b7d14addecf29276ac8`.
+- Все 7 workflow на этом точном SHA завершились success: Quality checks, Modal UX, Thomas Promise, Responsive, Visual Smoke и два Quality Gate jobs.
+- Добавлена MIT License, согласованная с `package.json`.
+- Добавлен конечный `docs/RELEASE_CHECKLIST.md`.
+- README обновлён: он больше не описывает автоматическую приёмку как незавершённую.
+- Подготовлен draft `docs/RELEASE_NOTES_1.0.0.md`.
+- [x] CI на текущем релизном кандидате — PASS.
+- [x] Release checklist — добавлен.
+- [x] License — добавлена.
+- [x] README status — актуализирован.
+- [x] Release notes draft — подготовлен.
+- [ ] Финальный review владельцем и решение о прохождении двух дел (последний пользовательский gate).
+- [ ] После принятия — merge PR #180, проверка CI на main, tag/release `v1.0.0`.
+
+Не менять `main` и не публиковать релиз до последнего пользовательского gate.
+
+
+## Контрольная точка — 01.12.2026: последний CI перед пользовательским gate
+
+- PR #180, ветка `test/modal-keyboard-focus-audit`, base `main`; проверенный релизный кандидат: `8b96dc243a5ef5615e257ed0999115c3f3ae63f6`.
+- Все 7 workflow на этом точном SHA завершились `success`: Quality checks, Modal UX audit, Thomas promise acceptance, Responsive audit, Visual smoke и оба Quality gate runs.
+- Release checklist, README и Release Notes синхронизированы с этим SHA.
+- [x] Полный CI на последнем релизном кандидате — PASS.
+- [x] Документация релиза синхронизирована с последним зелёным кандидатом.
+- [ ] Последний пользовательский gate: владелец проходит оба расследования целиком и подтверждает готовность.
+- [ ] После подтверждения — merge PR #180, CI на `main`, публикация тега/release `v1.0.0`.
+
+**Решение по процессу:** не просить владельца тестировать промежуточные коммиты. Следующий пользовательский запуск — финальный кандидат после завершения всей технической подготовки. До этого не менять `main`, не сливать PR и не публиковать релиз.
+
+
+## Контрольная точка — 01.12.2026: CI завершён на релизном кандидате
+
+- PR #180 HEAD `d44217ccf97cc54d32783ac055aade9f5847795e`, base `main`, открыт и mergeable.
+- Все 7 workflow на этом точном SHA завершились success: Quality checks, Thomas promise acceptance, Modal UX audit, Responsive audit, Visual smoke и два Quality gate jobs.
+- [x] Полный CI на текущем кандидате — PASS.
+- [x] Документация релиза синхронизирована с кандидатом `d44217cc`.
+- [ ] Последний пользовательский gate: владелец проходит оба расследования целиком.
+- [ ] После принятия — merge PR #180, CI на main, tag/release `v1.0.0`.
+
+Ручное тестирование остаётся последним этапом по решению владельца. До него не менять `main`, не сливать PR и не публиковать релиз.
+
+
+## Контрольная точка — 01.12.2026: зелёный CI на актуальном кандидате
+
+- PR #180 HEAD `aa25a82435298cb9acc52a5531c2d465921bfe7d`, base `main`, открыт и mergeable.
+- Все 7 workflow на этом точном SHA завершились success: Quality checks, Thomas Promise, Modal UX, Responsive, Visual Smoke и два Quality Gate jobs.
+- [x] Полный CI на текущем кандидате — PASS.
+- [x] README, release checklist и release notes синхронизированы с текущим кандидатом.
+- [ ] Последний пользовательский gate: владелец проходит оба расследования целиком.
+- [ ] После принятия — merge PR #180, CI на main, tag/release `v1.0.0`.
+
+Ручное тестирование остаётся последним этапом. До него не менять `main`, не сливать PR и не публиковать релиз.
+
+
+## Контрольная точка — 01.12.2026: актуальный кандидат подтверждён
+
+- PR #180 HEAD `81a4fe6e2c7c542176325ed316c6d0dc9b384e88`, base `main`, открыт и mergeable.
+- Все 7 workflow на этом точном SHA завершились success: Quality checks, Thomas Promise, Modal UX, Responsive, Visual Smoke и два Quality Gate jobs.
+- [x] Полный CI на актуальном кандидате — PASS.
+- [x] README, release checklist и release notes синхронизированы с точным SHA кандидата.
+- [ ] Последний пользовательский gate: владелец проходит оба расследования целиком.
+- [ ] После принятия — merge PR #180, CI на main, tag/release `v1.0.0`.
+
+Ручное тестирование остаётся последним этапом по решению владельца. До него не менять `main`, не сливать PR и не публиковать релиз.
+
+
+## Контрольная точка — 01.12.2026: техническая приёмка закрыта
+
+- PR #180 HEAD `049959cc6d7a61175062f312a05017a605b972d7`, base `main`, открыт и mergeable.
+- Все 7 workflow на этом точном SHA завершились success: Quality checks, Thomas Promise, Modal UX, Responsive, Visual Smoke и два Quality Gate jobs.
+- [x] Полный CI на текущем кандидате — PASS.
+- [x] README, release checklist и release notes синхронизированы с точным SHA кандидата.
+- [x] Техническая подготовка релизного кандидата завершена.
+- [ ] Последний пользовательский gate: владелец проходит оба расследования целиком.
+- [ ] После принятия — merge PR #180, CI на main, tag/release `v1.0.0`.
+
+Не добавлять новые функции в 1.0. Ручное тестирование остаётся последним этапом. До него не менять `main`, не сливать PR и не публиковать релиз.

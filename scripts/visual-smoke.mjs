@@ -460,6 +460,11 @@ try {
             deviceScaleFactor: 1,
             storageState: await context.storageState()
         });
+        // This isolated branch resumes a prepared save; suppress first-run onboarding
+        // so its delayed tutorial modal cannot cover the ending report under test.
+        await partialContext.addInitScript(() =>
+            localStorage.setItem('detective_archive_tutorial_completed', 'true')
+        );
         try {
             const partialPage = await partialContext.newPage();
             partialPage.on('pageerror', error => errors.push('partial route: ' + error.message));
@@ -481,13 +486,51 @@ try {
             await partialPage.locator('#ded-suspect').selectOption('housekeeper');
             await partialPage.locator('#ded-motive').selectOption('love');
             await partialPage.locator('#ded-weapon').selectOption('sedative');
+            await partialPage.evaluate(() => {
+                const bus = window.app?.eventController?.events;
+                if (!bus?.on) throw new Error('Visual smoke could not subscribe to ending events');
+                window.__partialEndingTrace = { solved: null, ending: null, modal: null };
+                bus.on('case:solved', data => { window.__partialEndingTrace.solved = data?.caseId || null; });
+                bus.on('ending:determined', data => {
+                    window.__partialEndingTrace.ending = {
+                        caseId: data?.caseId || null,
+                        endingId: data?.ending?.id || null,
+                        condition: data?.ending?.condition || null,
+                        title: data?.ending?.title || null
+                    };
+                });
+                bus.on('modal:show', data => {
+                    if (String(data?.body || '').includes('ending-report')) {
+                        window.__partialEndingTrace.modal = { title: data?.title || null, body: data?.body || '' };
+                    }
+                });
+            });
             await partialPage.locator('#btn-deduction-submit').click();
             await partialPage.locator('#deduction-feedback').getByText('ВСЁ ВЕРНО', { exact: false }).waitFor();
-            await partialPage.waitForFunction(() =>
-                window.app?.caseManager?.caseState === 'solved' &&
-                document.querySelector('#universal-modal.show #modal-title')?.textContent?.includes('ЧАСТИЧНОЕ РАСКРЫТИЕ'),
-            { timeout: 15000 });
-            await partialPage.locator('#universal-modal.show .ending-report--partial').waitFor();
+            await partialPage.waitForFunction(() => window.app?.caseManager?.caseState === 'solved', null, { timeout: 10000 });
+            const endingTrace = await partialPage.evaluate(() => window.__partialEndingTrace);
+            if (endingTrace.ending?.endingId !== 'case-001-partial') {
+                throw new Error('Partial route selected an unexpected ending: ' + JSON.stringify(endingTrace));
+            }
+            try {
+                await partialPage.locator('#universal-modal.show .ending-report--partial').waitFor({ timeout: 10000 });
+            } catch (error) {
+                const modalState = await partialPage.evaluate(() => {
+                    const modal = document.querySelector('#universal-modal');
+                    return {
+                        trace: window.__partialEndingTrace,
+                        modalClasses: modal?.className || null,
+                        modalTitle: document.querySelector('#modal-title')?.textContent?.trim() || null,
+                        modalBody: document.querySelector('#modal-body')?.innerHTML?.slice(0, 4000) || null,
+                        modalVisible: Boolean(modal?.classList.contains('show')),
+                        queueLength: window.app?.eventController?.pendingModalData?.length ?? null,
+                        modalIsShowing: window.app?.eventController?.modalIsShowing ?? null,
+                        modalIsHiding: window.app?.eventController?.modalIsHiding ?? null,
+                        caseState: window.app?.caseManager?.caseState || null
+                    };
+                });
+                throw new Error('Partial ending report did not become visible: ' + JSON.stringify(modalState) + '; ' + error.message);
+            }
             await partialPage.screenshot({
                 path: `${output}/${name}-case-one-partial-ending.png`,
                 fullPage: true
@@ -785,6 +828,31 @@ try {
             window.app?.progress?.dialogueData?.dialogueId === 'dialogue-journalist' &&
             window.app?.progress?.dialogueData?.nodeId === 'investigation'
         );
+
+        // Capture both the serialized dialogue and the rendered transcript
+        // before a hard reload. Resume must restore the exact history, not just
+        // the current node, and must not duplicate the opening/player messages.
+        await page.waitForFunction(() => {
+            const history = window.app?.dialogueEngine?.getHistory?.() || [];
+            const rendered = Array.from(document.querySelectorAll('#dialogue-messages .dialogue-message'))
+                .map(element => ({
+                    speaker: element.classList.contains('player-message') ? 'player' : 'npc',
+                    text: element.querySelector('.message-text')?.textContent?.trim() || ''
+                }));
+            return history.length > 0 && history.length === rendered.length &&
+                history.every((entry, index) =>
+                    entry.speaker === rendered[index].speaker &&
+                    entry.text === rendered[index].text
+                );
+        }, null, { timeout: 10000 });
+        const interruptedDialogueSnapshot = await page.evaluate(() => ({
+            dialogue: window.app.dialogueEngine.toJSON(),
+            transcript: Array.from(document.querySelectorAll('#dialogue-messages .dialogue-message'))
+                .map(element => ({
+                    speaker: element.classList.contains('player-message') ? 'player' : 'npc',
+                    text: element.querySelector('.message-text')?.textContent?.trim() || ''
+                }))
+        }));
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.locator('#loading-screen').waitFor({ state: 'detached' });
         await page.locator('#screen-main-menu.active').waitFor();
@@ -797,6 +865,21 @@ try {
             window.app?.dialogueEngine?.currentDialogue?.id === 'dialogue-journalist' &&
             window.app?.dialogueEngine?.currentNode?.id === 'investigation'
         );
+        await page.waitForFunction(expected => {
+            const snapshot = window.app?.dialogueEngine?.toJSON();
+            const rendered = Array.from(document.querySelectorAll('#dialogue-messages .dialogue-message'))
+                .map(element => ({
+                    speaker: element.classList.contains('player-message') ? 'player' : 'npc',
+                    text: element.querySelector('.message-text')?.textContent?.trim() || ''
+                }));
+            return snapshot &&
+                snapshot.dialogueId === expected.dialogue.dialogueId &&
+                snapshot.npcId === expected.dialogue.npcId &&
+                snapshot.nodeId === expected.dialogue.nodeId &&
+                snapshot.stableNodeId === expected.dialogue.stableNodeId &&
+                JSON.stringify(snapshot.history) === JSON.stringify(expected.dialogue.history) &&
+                JSON.stringify(rendered) === JSON.stringify(expected.transcript);
+        }, interruptedDialogueSnapshot, { timeout: 10000 });
         await page.locator('#dialogue-answers .answer-btn').filter({
             hasText: 'У вас есть доказательства? Покажите.'
         }).waitFor({ state: 'visible' });

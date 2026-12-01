@@ -1,3 +1,279 @@
+# Ghost Signal — repository hygiene and branch inventory
+
+> **Current audit snapshot: 2026-12-01.** This section supersedes earlier branch counts below. Historical audit notes are retained for traceability and are not current status.
+
+## Current repository snapshot
+
+- Default branch: `main`.
+- Branch refs discovered: **184** (GitHub API pages: 100 + 84).
+- Current open PR: **#180**, head `test/modal-keyboard-focus-audit`, base `main`; preserve this branch.
+- Branch protection flag reported by the branch listing: none. This is not permission to delete `main`; `main` is always protected by this cleanup procedure.
+- Open PR count in the inspected repository: 1.
+- Closed PRs: 179; merged: 172; closed without merge: 7.
+- Repository tree on current PR head: 306 tree entries (files and directories); main tree: 291 entries.
+- `package.json` declares no runtime or development dependencies. Local serving uses Node.js built-ins; no dependency or lockfile cleanup is needed.
+- The tracked root layout is focused: `.github/`, `assets/`, `docs/`, `scripts/`, `tests/`, `index.html`, `package.json`, `README.md`, `LICENSE`. No obvious generated build/coverage folders appeared in the inspected tree.
+
+### Branches by prefix
+
+| Prefix | Count |
+|---|---:|
+| `(root)` | 1 |
+| `chore` | 2 |
+| `design` | 10 |
+| `docs` | 7 |
+| `feat` | 77 |
+| `fix` | 38 |
+| `refactor` | 1 |
+| `test` | 48 |
+
+### Branch disposition
+
+| Group | Count | Action |
+|---|---:|---|
+| `main` | 1 | Preserve always |
+| Open PR #180 head | 1 | Preserve until final acceptance and merge |
+| Branches whose PR was merged | 172 | Deletion candidates; work is represented by merged PRs |
+| Closed PR branches with unique commits | 7 | Preserve; do not delete |
+| Branches without a PR | 3 | Review individually; only one is stale by ancestry comparison |
+
+### Closed PR branches with unique, unmerged work — PRESERVE
+
+- `chore/repository-polish-deepseek-cleanup` — PR #160 closed without merge; 6 unique commits; docs changes.
+- `feat/community-reputation-ledger` — PR #123 closed without merge; 4 unique commits; reputation system + tests.
+- `feat/joe-answers-thomas-interview-request` — PR #61 closed without merge; 6 unique commits; case-002 dialogue and NPC relationship changes.
+- `fix/failed-case-reputation-context` — PR #143 closed without merge; 2 unique commits; event controller and tests.
+- `test/call-ui-explicit-dialogue-regression` — PR #154 closed without merge; 8 unique commits; visual smoke and roadmap.
+- `test/case-two-full-confession-browser-acceptance` — PR #162 closed without merge; 2 unique commits; visual smoke.
+- `test/dialogue-reload-browser-acceptance` — PR #157 closed without merge; 12 unique commits; case controller, app, tests and smoke.
+
+All seven were compared with `main`; each contains commits ahead of `main`. Their changes must be reviewed or explicitly archived before any deletion.
+
+### Branches without a matching PR — review individually
+
+- `fix/mobile-footer-overflow` — 0 commits ahead of main; 6 behind; stale candidate, but verify no local-only work before deletion.
+- `test/case-one-full-confession-flow-refresh` — 5 commits ahead of main; unique inventory UI, visual smoke and test changes; preserve.
+- `test/visual-smoke-drain-incoming-calls` — 2 commits ahead of main; unique visual-smoke change; preserve.
+
+Comparison results against `main`:
+- `fix/mobile-footer-overflow`: 0 ahead / 6 behind; likely stale.
+- `test/case-one-full-confession-flow-refresh`: 5 ahead / 37 behind; unique changes, preserve.
+- `test/visual-smoke-drain-incoming-calls`: 2 ahead / 67 behind; unique changes, preserve.
+
+### Merged-PR branch deletion candidates (172)
+
+These branches correspond to PRs recorded as merged. They are cleanup candidates, not branches already deleted. Delete only after the merge commit and PR contents are confirmed on `main`.
+
+<details>
+<summary>Show all 172 merged-PR branch candidates</summary>
+
+- `chore/repository-polish-after-dialogue-merge`
+- `design/midnight-archive`
+- `design/mobile-evidence-board-scroll`
+- `design/noir-eva-thomas`
+- `design/noir-evidence-board`
+- `design/noir-evidence-dossiers`
+- `design/noir-hotel-bar`
+- `design/noir-mansion-newsroom`
+- `design/noir-station-office`
+- `design/noir-title-screen`
+- `design/noir-world-art`
+- `docs/full-regression-coverage-audit`
+- `docs/ghost-signal-promise-integration-checkpoint`
+- `docs/post-pr147-acceptance-status`
+- `docs/record-thomas-promise-acceptance`
+- `docs/replay-reset-acceptance-checkpoint`
+- `docs/thomas-promise-acceptance-handoff`
+- `docs/update-case-two-browser-acceptance`
+- `feat/accusation-retraction-social-memory`
+- `feat/alibi-route-uncertainty-review`
+- `feat/alternative-hypotheses-board-ui`
+- `feat/alternative-investigation-versions`
+- `feat/anna-public-accusation-repair`
+- `feat/bar-photo-examination`
+- `feat/board-evidence-guidance-20261119`
+- `feat/case2-accusation-proof-gate-20261114`
+- `feat/causal-chronology-review`
+- `feat/causal-evidence-assessment`
+- `feat/checklist-inquiry-navigation`
+- `feat/chronology-time-uncertainty-windows`
+- `feat/community-reputation-ledger-v2`
+- `feat/community-reputation-stats-ui`
+- `feat/confrontation-consequences`
+- `feat/cross-case-behavior-pattern`
+- `feat/discovered-alibi-routes`
+- `feat/earned-visitor-repair`
+- `feat/evidence-comparison-notes`
+- `feat/explicit-unresolved-case-closure`
+- `feat/false-accusation-faction-impact`
+- `feat/hypothesis-comparison-breakdown`
+- `feat/hypothesis-confrontation`
+- `feat/hypothesis-investigation-history`
+- `feat/joe-autonomous-shelter-warning`
+- `feat/joe-earned-assistance`
+- `feat/joe-protective-procedure-inquiry`
+- `feat/joe-reacts-to-leave-review-20261114`
+- `feat/joe-remembers-cross-case-pressure`
+- `feat/joe-reports-mills-refusal-to-thomas`
+- `feat/joe-reputation-driven-warning`
+- `feat/joe-short-staffing-consequences-20261114`
+- `feat/joe-thomas-private-safety-boundaries`
+- `feat/joe-thomas-provenance-chain`
+- `feat/joe-work-decision-dialogue-20261114`
+- `feat/journalist-source-reputation`
+- `feat/latest-promise-cooperation`
+- `feat/lora-contextual-warning`
+- `feat/lora-editorial-decision-gate`
+- `feat/lora-notices-joe-workload-20261114`
+- `feat/mills-procedural-response-outcomes`
+- `feat/newspaper-reputation-20261119`
+- `feat/noir-evidence-inspection`
+- `feat/noir-photo-journal-zoom`
+- `feat/noir-timeline-cards`
+- `feat/npc-actions-after-public-accusation`
+- `feat/npc-personal-value-alignment`
+- `feat/persistent-revealed-scene-objects`
+- `feat/photo-accusation-repair`
+- `feat/photo-focus-comparisons`
+- `feat/photo-independent-check`
+- `feat/photo-testimony-comparison`
+- `feat/prior-case-dialogue-20261119`
+- `feat/promise-aware-witness-dialogue`
+- `feat/public-accusation-consequences`
+- `feat/public-accusation-rumor-chain`
+- `feat/repeated-false-accusation-pattern`
+- `feat/restitution-rumor-provenance`
+- `feat/rumor-relative-npc-timing`
+- `feat/save-schema-migrations`
+- `feat/source-inquiry-checklist`
+- `feat/thomas-autonomous-contingency-request`
+- `feat/thomas-autonomous-interview-choice`
+- `feat/thomas-cross-case-interview-boundaries`
+- `feat/thomas-evidence-earned-trust`
+- `feat/thomas-independent-work-decision`
+- `feat/thomas-leave-followup-20261114`
+- `feat/thomas-remembers-prior-run-promises`
+- `feat/thomas-reports-joe-support`
+- `feat/thomas-work-leave-availability-20261114`
+- `feat/timeline-card-selection`
+- `feat/timeline-evidence-caveats`
+- `feat/timeline-order-review`
+- `feat/witness-causal-challenge`
+- `feat/witness-protection-reputation`
+- `fix/ambiguous-chronology-fact-identifiers`
+- `fix/board-history-escaping-20261119`
+- `fix/case1-proof-gate-20261119`
+- `fix/case2-evidence-narrative-integrity-20261114`
+- `fix/case2-independent-corroboration-20261114`
+- `fix/case-dialogue-explicit-call-selection`
+- `fix/case-list-resume-consistency`
+- `fix/continue-button-on-menu-return`
+- `fix/continue-requires-active-case-state`
+- `fix/deduction-no-answer-oracle-20261114`
+- `fix/deduction-ready-resume-20261114`
+- `fix/dialogue-proof-continuity-20261119`
+- `fix/dialogue-unavailable-reasons-20261119`
+- `fix/earned-perfect-endings-20261119`
+- `fix/ending-newspaper-sequence-20261119`
+- `fix/ending-reputation-bonus`
+- `fix/endings-integrity-20261119`
+- `fix/failed-case-finalization`
+- `fix/failure-reputation-context`
+- `fix/fresh-case-npc-context`
+- `fix/ignore-archived-testimony-in-source-audit`
+- `fix/joe-escort-pr61-integration`
+- `fix/kane-confession-evidence-20261119`
+- `fix/kane-reaction-claims-20261119`
+- `fix/mobile-board-evidence-20261119`
+- `fix/newspaper-outcome-consistency-20261119`
+- `fix/restart-case-isolation`
+- `fix/save-failure-player-feedback`
+- `fix/save-on-pagehide`
+- `fix/save-write-result-propagation`
+- `fix/snapshot-before-cloud-sync`
+- `fix/snapshot-on-case-resume`
+- `fix/solved-ending-quality-20261119`
+- `fix/thomas-shelter-unlocks-after-joe-support`
+- `fix/visual-case-navigation-20261119`
+- `fix/warrant-evidence-count`
+- `refactor/foundation-quality-pass`
+- `test/board-evidence-proof-20261119`
+- `test/browser-save-resume-reset-20261119`
+- `test/browser-second-case-resume-20261119`
+- `test/call-ui-dialogue-selection-on-latest-main`
+- `test/case2-proof-source-reachability-20261114`
+- `test/case-001-apartment-interactions`
+- `test/case-001-browser-evidence-persistence`
+- `test/case-001-ending-outcomes`
+- `test/case-001-locked-location-reachability`
+- `test/case-001-perfect-ending-chain`
+- `test/case-001-warrant-apartment-browser-route`
+- `test/case-002-warrant-unlock-path`
+- `test/case-one-full-confession-flow`
+- `test/case-one-partial-ending-browser`
+- `test/case-replay-reset-acceptance`
+- `test/case-two-browser-investigation-smoke`
+- `test/case-two-confession-chain-acceptance`
+- `test/case-two-ending-outcomes`
+- `test/case-two-full-confession-browser-acceptance-v2`
+- `test/case-two-full-proof-flow`
+- `test/case-two-partial-and-failed-browser`
+- `test/case-two-proof-reachability`
+- `test/dialogue-graph-integrity-20261119`
+- `test/dialogue-reload-browser-acceptance-v2`
+- `test/dialogue-state-event-persistence`
+- `test/ending-achievement-history`
+- `test/ending-newspaper-links-20261119`
+- `test/html-bootstrap-integrity`
+- `test/investigation-reload-continuity`
+- `test/joe-independent-support-lifecycle`
+- `test/kane-dialogue-save-resume-regression`
+- `test/mobile-investigation-visual-smoke`
+- `test/modal-ux-accessibility-audit`
+- `test/npc-cross-case-memory-20261119`
+- `test/progress-history-outcome-integrity`
+- `test/promise-reload-consequences`
+- `test/responsive-viewport-audit`
+- `test/thomas-promise-breach-settlement`
+- `test/thomas-promise-browser-acceptance`
+- `test/thomas-promise-case-settlement-integration`
+- `test/thomas-promise-fulfillment-lifecycle`
+- `test/thomas-promise-insight-event-bridge`
+
+</details>
+
+## Cleanup capability and safety
+
+- The connected GitHub actions available in this chat can inspect branches and PRs and update files/commits, but do not expose a branch-ref deletion operation.
+- **No branch refs were deleted in this audit.** Do not claim that the branch count has been reduced.
+- Delete the 172 merged-PR candidates through GitHub's branch management UI after the final acceptance/merge, or through an authorized Git client.
+- Preserve the nine branches with unique unmerged work listed above until their changes have an explicit disposition.
+- `fix/mobile-footer-overflow` is the only no-PR branch currently shown as fully behind `main`; it is a candidate for deletion after a final owner check.
+- Never delete `main` or the open PR #180 branch as part of routine cleanup.
+
+## Package metadata cleanup
+
+- [x] Set the package author to the repository owner.
+- [x] Replace the outdated package description with the current noir detective-game description.
+- [x] Confirm no third-party package dependencies are declared.
+- [x] Keep the Node.js 20+ runtime requirement.
+
+## Current DONE / NOT DONE
+
+- [x] Full branch inventory across both API pages.
+- [x] Cross-reference branches with all 180 PRs.
+- [x] Compare every closed-unmerged and no-PR branch against `main`.
+- [x] Identify 172 merged-PR deletion candidates.
+- [x] Identify nine branches containing unique work that must be preserved.
+- [ ] Physically delete merged branch refs — unavailable through the connected GitHub actions in this chat.
+- [ ] Review/merge or archive the nine unique branches.
+- [ ] Delete `fix/mobile-footer-overflow` after owner confirmation.
+- [ ] Verify CI after this documentation/metadata cleanup commit.
+
+---
+
+## Historical audit log
+
 # Аудит веток Git — 22.11.2026
 
 Проверено 164 ветки (страницы GitHub API 1–2) и история 160 закрытых PR.
