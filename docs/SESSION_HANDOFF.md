@@ -1,3 +1,20 @@
+# Контрольная точка — 1 декабря 2026 (latest CI: modal + responsive + board persistence)
+
+- PR #180 остаётся OPEN, ветка `test/modal-keyboard-focus-audit`; HEAD `d8147bd0dc04c0acb92a7a012327f61a287e394a`. `main` не изменялся. PR на 181 коммит впереди и 0 позади; GitHub сообщает mergeable=true, но release gate ещё не закрыт.
+- На одном и том же HEAD `d8147bd0`:
+  - Quality Checks: PASS — 623/623 теста, 0 failures.
+  - Quality Gate build-and-tests: PASS.
+  - Thomas Promise Acceptance: PASS.
+  - Responsive Audit: PASS; responsive screenshots upload завершён.
+  - Modal UX Audit: PASS — длинные диалоги/закрытие, keyboard focus containment/restoration, rapid queue FIFO/no-loss/focus restoration, required-dismissal policy.
+  - Quality Gate browser-persistence: board save/reload audit PASS; отдельный следующий шаг Visual Smoke ещё выполняется.
+  - Visual Smoke screenshot workflow: capture interactive screens ещё выполняется; итог и артефакты пока не подтверждены.
+- Важное исправление теста modal dismissal: Bootstrap modal fade transition ожидался не полностью. Добавлено ожидание `bootstrap.Modal.getInstance(...)._isTransitioning === false` перед assertions; строгая проверка protected Escape/backdrop и обычного Escape сохранена. Commit `d8147bd0`.
+- На последнем опросе оставались активны только browser-persistence Visual Smoke и Visual Smoke screenshots. Не считать их PASS, пока GitHub Actions не завершит jobs.
+- Не сливать PR до завершения обоих visual smoke путей и проверки артефактов. После полного CI — перейти к сквозной ручной приёмке case-001 и case-002: ветки, все концовки, save/load, replay и межделовые последствия. Новые расследования оставить после 1.0.
+
+---
+
 # Контрольная точка — 1 декабря 2026 (CI failure triage + browser harness isolation)
 
 - PR #180 остаётся открыт; `main` не изменялся.
