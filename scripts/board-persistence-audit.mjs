@@ -190,7 +190,7 @@ try {
     await inquiryForm.locator('select').selectOption('statement:acceptance-independent-witness');
     await inquiryForm.locator('input').fill('Сопоставить время наблюдения Джо с журналом отеля');
     await inquiryForm.locator('button[type="submit"]').click();
-    const closeInquiryForm = page.locator('#board-area .inquiry-close-form');
+    const closeInquiryForm = page.locator('#board-area .inquiry-close-form').first();
     await closeInquiryForm.locator('input').fill('Сведения портье пока не подтверждены независимым источником');
     await closeInquiryForm.locator('button[type="submit"]').click();
 
