@@ -16,7 +16,7 @@ This checklist is the finite release gate for the first public version. It does 
 - [x] MIT license metadata is declared in package.json.
 - [x] MIT license text is present at repository root in LICENSE.
 - [x] No tracked test reports, coverage output, temporary logs, or backup files were found in the repository tree during the release-preparation audit.
-- [x] Full CI passed on PR #180 commit `aa25a82435298cb9acc52a5531c2d465921bfe7d` (all seven workflow runs successful).
+- [x] Full CI passed on PR #180 commit `81a4fe6e2c7c542176325ed316c6d0dc9b384e88` (all seven workflow runs successful).
 - [x] README launch instructions and project status reviewed and aligned with current acceptance state.
 - [x] Draft release notes and tag name `v1.0.0` prepared.
 - [x] Supported launch command and Node.js 20+ requirement documented; final owner launch confirmation remains part of last acceptance step.
