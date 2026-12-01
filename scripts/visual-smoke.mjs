@@ -460,6 +460,11 @@ try {
             deviceScaleFactor: 1,
             storageState: await context.storageState()
         });
+        // This isolated branch resumes a prepared save; suppress first-run onboarding
+        // so its delayed tutorial modal cannot cover the ending report under test.
+        await partialContext.addInitScript(() =>
+            localStorage.setItem('detective_archive_tutorial_completed', 'true')
+        );
         try {
             const partialPage = await partialContext.newPage();
             partialPage.on('pageerror', error => errors.push('partial route: ' + error.message));
