@@ -1876,3 +1876,13 @@ Next: finish CI/Visual smoke, then manually verify reload during a normal questi
 - MIT `LICENSE` added; `docs/RELEASE_CHECKLIST.md` added; README project status corrected; draft release notes added at `docs/RELEASE_NOTES_1.0.0.md`.
 - Manual owner playthrough remains intentionally last, per user request.
 - Do not merge or tag until owner accepts both investigations. After acceptance: merge PR, verify main CI, publish `v1.0.0`.
+
+
+## 2026-12-01 — final CI checkpoint before owner acceptance
+
+- PR #180 remains open against `main`; verified green release candidate SHA: `8b96dc243a5ef5615e257ed0999115c3f3ae63f6`.
+- All seven registered workflow runs on that exact SHA passed: Quality checks, Modal UX, Thomas Promise, Responsive, Visual Smoke, and two Quality Gate runs.
+- `README.md`, `docs/RELEASE_CHECKLIST.md`, and `docs/RELEASE_NOTES_1.0.0.md` now reference the latest green candidate.
+- The only remaining pre-release gate is the owner's final playthrough of both cases. This is intentionally postponed until all technical and documentation preparation is complete.
+- After owner acceptance: merge PR #180, verify CI on `main`, then publish `v1.0.0`.
+- Until then: no merge, no tag, no release, no new 1.0 scope.
