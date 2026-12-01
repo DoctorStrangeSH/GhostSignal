@@ -1913,3 +1913,12 @@ Next: finish CI/Visual smoke, then manually verify reload during a normal questi
 - README, release checklist и release notes ссылаются на `81a4fe6e`.
 - Следующий и последний pre-release gate — прохождение владельцем обоих расследований. После принятия: merge PR, CI на main, публикация `v1.0.0`.
 - До этого не менять main, не сливать PR и не публиковать релиз.
+
+
+## 2026-12-01 — техническая приёмка релизного кандидата закрыта
+
+- PR #180 HEAD `049959cc6d7a61175062f312a05017a605b972d7`, base `main`, открыт и mergeable.
+- Все семь workflow на этом SHA завершились success.
+- README, release checklist и release notes синхронизированы с `049959cc`.
+- Техническая подготовка 1.0 завершена. Следующий и последний pre-release gate — прохождение владельцем обоих расследований.
+- После принятия: merge PR, CI на main, публикация `v1.0.0`. До этого не менять main, не сливать PR и не публиковать релиз.
