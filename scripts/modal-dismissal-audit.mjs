@@ -3,6 +3,8 @@ import { chromium } from 'playwright';
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  // Keep the required-dismissal policy test independent from the delayed onboarding tutorial.
+  await page.addInitScript(() => localStorage.setItem('detective_archive_tutorial_completed', 'true'));
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.bootstrap?.Modal &&
     window.app?.eventController?.bound && window.app.eventController.events?.emit);
