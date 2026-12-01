@@ -24,7 +24,7 @@ Ghost Signal is a noir detective game about investigations, testimony, evidence 
 
 ## Verification
 
-The PR #180 release candidate at `aa25a824` passed all seven registered GitHub Actions workflow runs, including quality checks, modal UX, responsive audit, Thomas promise acceptance, visual smoke, build/tests, and browser persistence.
+The PR #180 release candidate at `81a4fe6e` (full SHA: `81a4fe6e2c7c542176325ed316c6d0dc9b384e88`) passed all seven registered GitHub Actions workflow runs, including quality checks, modal UX, responsive audit, Thomas promise acceptance, visual smoke, build/tests, and browser persistence.
 
 ## Known delivery boundary
 
