@@ -1895,3 +1895,12 @@ Next: finish CI/Visual smoke, then manually verify reload during a normal questi
 - Release checklist, README и Release Notes синхронизированы с `d44217cc`.
 - Остался последний gate: владелец проходит оба расследования целиком. После подтверждения — merge PR, CI на main, публикация `v1.0.0`.
 - До этого не менять main, не сливать PR и не публиковать релиз.
+
+
+## 2026-12-01 — зелёный CI на актуальном кандидате
+
+- PR #180 HEAD `aa25a82435298cb9acc52a5531c2d465921bfe7d`, base `main`, открыт и mergeable.
+- Все 7 workflow на этом SHA завершились success.
+- Release checklist, README и Release Notes синхронизированы с этим кандидатом.
+- Следующий и последний pre-release gate — прохождение владельцем обоих расследований. После принятия: merge PR, CI на main, публикация `v1.0.0`.
+- До этого не менять main, не сливать PR и не публиковать релиз.
