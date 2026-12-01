@@ -1795,3 +1795,29 @@ Next: finish CI/Visual smoke, then manually verify reload during a normal questi
 
 - Latest branch head after documentation synchronization: `1dc09d6a8460d2221816a527ca6f543d1c05490c`.
 - Seven workflows are registered on that head, but every job remains queued with `runner: null`; no rerun result is available yet. Do not claim CI PASS.
+
+
+## 2026-12-01 — актуальный handoff PR #180
+
+**Проверенная база:** `test/modal-keyboard-focus-audit`  
+**Проверенный HEAD:** `488cab761e3fb8f4ed607d76f001a6ad780c919a`  
+**PR:** #180 открыт, target `main`; `main` не изменялась.
+
+### CI на одном SHA — PASS
+- Modal UX audit: success.
+- Responsive audit: success.
+- Thomas promise acceptance: success.
+- Quality checks: success.
+- Visual smoke: success.
+- Quality gate: `build-and-tests` success, `browser-persistence` success.
+
+Не переносить этот PASS на будущие коммиты: любое изменение ветки требует повторной проверки обязательных workflow на новом едином SHA.
+
+### Следующий шаг — финальная ручная приёмка 1.0
+1. Запустить игру локально из проверенного HEAD и пройти расследование 001 целиком, не используя тестовые фикстуры.
+2. Пройти расследование 002 целиком, проверить переходы отношений и обещание Томаса.
+3. Проверить все шесть маршрутов концовок, сохранение/загрузку и повторный запуск дела.
+4. Повторить критичные UI-переходы на desktop и мобильной ширине.
+5. Зафиксировать дефекты только если они воспроизводятся; новые идеи отправлять в Backlog 1.1.
+
+**Не делать:** не сливать PR #180, не менять `main`, не расширять scope новыми механиками до завершения приёмки.
