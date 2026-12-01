@@ -1886,3 +1886,12 @@ Next: finish CI/Visual smoke, then manually verify reload during a normal questi
 - The only remaining pre-release gate is the owner's final playthrough of both cases. This is intentionally postponed until all technical and documentation preparation is complete.
 - After owner acceptance: merge PR #180, verify CI on `main`, then publish `v1.0.0`.
 - Until then: no merge, no tag, no release, no new 1.0 scope.
+
+
+## 2026-12-01 — CI завершён на релизном кандидате
+
+- PR #180 HEAD `d44217ccf97cc54d32783ac055aade9f5847795e`, base `main`, открыт и mergeable.
+- Все 7 workflow на этом точном SHA завершились success: Quality checks, Thomas Promise, Modal UX, Responsive, Visual Smoke и два Quality Gate jobs.
+- Release checklist, README и Release Notes синхронизированы с `d44217cc`.
+- Остался последний gate: владелец проходит оба расследования целиком. После подтверждения — merge PR, CI на main, публикация `v1.0.0`.
+- До этого не менять main, не сливать PR и не публиковать релиз.
