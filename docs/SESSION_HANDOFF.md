@@ -1,3 +1,35 @@
+# Контрольная точка — 1 декабря 2026 (CI failure triage + browser harness isolation)
+
+- PR #180 остаётся открыт; `main` не изменялся.
+- CI для head `6ef0bab10e58804c1c8b44def613e9d7f5433b76` завершился:
+  - Thomas Promise Acceptance: PASS.
+  - Responsive Audit: PASS.
+  - Quality Checks: FAIL; 620/622 тестов прошли, два падения только в новых ending assertions.
+  - Quality Gate build-and-tests: те же 2 тестовых падения.
+  - Modal UX: long dialogs и keyboard focus PASS; rapid queue FAIL на финальном восстановлении фокуса.
+  - Quality Gate browser-persistence: FAIL; tutorial/queued narrative backdrop перекрыл вкладку доски.
+  - Visual Smoke: FAIL; отложенный first-run tutorial открылся поверх partial ending report.
+- Точные причины и исправления:
+  1. `tests/alternate-endings.test.mjs`: case-002 реальная концовка выдаёт два социальных последствия при broken promise + low trust, тест ожидал 1. Обновлено ожидание на 2. Искусственный case-001 fixture содержал фразу без слов о нарушенном обещании, из-за чего текстовая проверка была некорректной; fixture теперь явно сообщает о нарушенном обещании.
+  2. `scripts/modal-queue-audit.mjs`: тест изолирует modal queue от отложенного 3-секундного first-run tutorial, выставляя `detective_archive_tutorial_completed=true` до загрузки приложения. Проверки FIFO, очереди и focus restoration сохранены.
+  3. `scripts/board-persistence-audit.mjs`: тот же тестовый контекст пропускает onboarding, а новый helper дожидается полного завершения двух независимых case-start / location-intro сообщений перед кликом по вкладке; тот же drain выполняется после reload. Проверки сохранения доски не ослаблены.
+  4. `scripts/visual-smoke.mjs`: только изолированный partial-ending context помечает tutorial завершённым до загрузки; это предотвращает конкурирующий onboarding modal, не затрагивая основной первый запуск и скриншоты обучения.
+- Production/gameplay-код не менялся. Изменения — исправление двух некорректных тестовых ожиданий и изоляция браузерных acceptance harness от независимого onboarding flow.
+- Коммиты исправлений:
+  - `2ceb2b55` ending assertions;
+  - `f76289e7` modal queue isolation;
+  - `4b6c2040` board persistence modal queue drain;
+  - `ffc688e8` partial visual smoke isolation.
+- Эти исправления ещё не прошли повторный CI; новый результат не считать PASS.
+- Следующие действия:
+  1. Дождаться CI на актуальном HEAD.
+  2. Проверить 622+ тестов и browser-persistence / modal / visual smoke.
+  3. Если Modal Queue всё ещё FAIL без tutorial, исследовать focus lifecycle отдельно, не ослабляя assertion.
+  4. После зелёного CI перейти к сквозной ручной приёмке case-001 и case-002: ветки, концовки, save/load, replay, межделовые последствия.
+  5. PR #180 не сливать до release gate; новые расследования оставить после 1.0.
+
+---
+
 # Контрольная точка — 30 ноября 2026 (authored ending matrix for both cases)
 
 - PR #180 открыт, ветка `test/modal-keyboard-focus-audit`, `main` не изменялся.
