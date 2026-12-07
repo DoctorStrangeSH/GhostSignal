@@ -27,7 +27,17 @@ class CaseArchiveUI {
     _records() {
         const records = Array.isArray(this.progress?.trackerData?.stats?.casesHistory)
             ? this.progress.trackerData.stats.casesHistory : [];
-        return records.slice().sort((a, b) => {
+        const defaults = new Map();
+        const registry = typeof window !== 'undefined' ? Object.values(window.ENDINGS || {}) : [];
+        registry.filter(ending => ending.condition === 'default').forEach(ending => {
+            // Recover only known, unambiguous defaults for already saved failures.
+            // Never mutate history; old saves stay compatible with prior builds.
+            defaults.set(ending.caseId, defaults.has(ending.caseId) ? null : ending);
+        });
+        return records.map(record => {
+            const fallback = record.result === 'failed' && !record.endingId && defaults.get(record.caseId);
+            return fallback ? { ...record, endingId: fallback.id, endingTitle: fallback.title, endingText: fallback.text } : record;
+        }).sort((a, b) => {
             const dateA = Date.parse(a.date) || 0;
             const dateB = Date.parse(b.date) || 0;
             return dateB - dateA;
@@ -130,7 +140,7 @@ class CaseArchiveUI {
 
     _renderEndings(records) {
         const discovered = new Map();
-        records.filter(record => record.result === 'solved' && record.endingId).forEach(record => {
+        records.filter(record => ['solved', 'failed'].includes(record.result) && record.endingId).forEach(record => {
             if (!discovered.has(record.endingId)) discovered.set(record.endingId, record);
         });
         const registry = typeof window !== 'undefined' && window.ENDINGS ? Object.values(window.ENDINGS) : [];
@@ -176,7 +186,7 @@ class CaseArchiveUI {
                                 <h3>${unlocked ? this._escape(record.endingTitle || ending.title || 'Без названия') : 'НЕИЗВЕСТНАЯ КОНЦОВКА'}</h3>
                                 <span class="case-ending-case">${unlocked ? this._escape(record.caseId || ending.caseId || 'Дело') : 'Данные скрыты до обнаружения'}</span>
                                 <p>${unlocked ? this._escape(record.endingText || ending.text || 'Текст концовки не сохранён.') : 'Завершите расследование и найдите эту развязку, чтобы открыть запись.'}</p>
-                                ${unlocked ? '<span class="case-ending-stamp">ДОКАЗАНО</span>' : '<span class="case-ending-lock">ДОСТУП ЗАКРЫТ</span>'}
+                                ${unlocked ? `<span class="case-ending-stamp">${record.result === 'failed' ? 'ЗАФИКСИРОВАНО' : 'ДОКАЗАНО'}</span>` : '<span class="case-ending-lock">ДОСТУП ЗАКРЫТ</span>'}
                             </article>`;
                     }).join('') : '<div class="case-archive-empty">Реестр концовок пока пуст.</div>'}
                 </div>

@@ -87,7 +87,7 @@ class ProgressTracker {
     }
     
     // Дело провалено
-    caseFailed(caseData, runId = this.activeRunId) {
+    caseFailed(caseData, runId = this.activeRunId, ending = null) {
         const id = runId || `${caseData.id}:legacy:${this.stats.casesHistory.length + 1}`;
         const existing = this.stats.casesHistory.find(record => record.runId === id);
         if (existing) return existing;
@@ -106,6 +106,9 @@ class ProgressTracker {
             timeSpent: timeSpent,
             hintsUsed: this.caseHintsUsed,
             attempts: this.caseAttempts,
+            ...(ending?.id && ending.id !== 'default' ? {
+                endingId: ending.id, endingTitle: ending.title || null, endingText: ending.text || null
+            } : {}),
             date: new Date().toISOString()
         };
         

@@ -19,6 +19,7 @@ class CaseController {
     _clearInvestigationState() {
         const app = this.app;
         // Retain the same objects: UI and gameplay systems hold references to them.
+        app.minigameManager?.resetAll?.();
         if (app.inventory) {
             app.inventory.items = [];
             app.inventory.evidence = [];

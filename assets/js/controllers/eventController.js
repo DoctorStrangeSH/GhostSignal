@@ -570,7 +570,11 @@ class EventController {
             app.progress.completedRunIds = completedRuns;
             app.progress.lastCompletedRunId = runId;
             app.progress.activeRunId = null;
-            app.progressTracker?.caseFailed(caseData, runId);
+            const ending = app.alternateEndings?.determineEnding(
+                caseData, app.inventory, app.caseManager?.evidenceFound || 0,
+                { npcMemoryService: app.npcMemoryService, failed: true }
+            );
+            app.progressTracker?.caseFailed(caseData, runId, ending);
             app.reputationSystem?.caseFailed(caseData);
             app.progress.trackerData = app.progressTracker?.toJSON?.() || app.progress.trackerData;
             app.caseArchiveUI?.setProgress(app.progress);
@@ -581,10 +585,6 @@ class EventController {
             if (app._quickSave) app._quickSave();
             else app._saveProgress?.();
 
-            const ending = app.alternateEndings?.determineEnding(
-                caseData, app.inventory, app.caseManager?.evidenceFound || 0,
-                { npcMemoryService: app.npcMemoryService, failed: true }
-            );
             if (ending) {
                 events.emit('ending:determined', { caseId, runId, ending });
                 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({

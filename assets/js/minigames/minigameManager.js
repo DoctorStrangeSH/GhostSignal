@@ -95,6 +95,7 @@ class MinigameManager {
     // Сбросить все игры
     resetAll() {
         Object.values(this.games).forEach(game => game.reset());
+        this.currentGame = null;
     }
 
     // Сериализация
