@@ -200,8 +200,11 @@ test('rumor inquiry requires observed references, discovered leads and persists 
     board.setCase('case-one');
     const hypothesis = board.addHypothesis('Оба свидетеля повторяют один слух');
     board.linkHypothesis(hypothesis, 'statement', 'claim-a', 'pending');
-    const statements = [{ id: 'claim-a', status: 'active', corroboratesRumorIds: ['rumor-one'] },
-        { id: 'old', status: 'superseded' }];
+    const statements = [
+        { id: 'claim-a', npcId: 'bartender', status: 'active', directObservation: false, corroboratesRumorIds: ['rumor-one'] },
+        { id: 'claim-b', npcId: 'waiter', status: 'active', directObservation: true, sourceName: 'Официант' },
+        { id: 'old', npcId: 'porter', status: 'superseded', directObservation: true }
+    ];
     assert.equal(board.startSourceInquiry(hypothesis, 'unseen', statements), null);
     const id = board.startSourceInquiry(hypothesis, 'rumor-one', statements);
     assert.equal(id, 'inquiry-1');
@@ -209,8 +212,9 @@ test('rumor inquiry requires observed references, discovered leads and persists 
     assert.equal(board.closeSourceInquiry(id, 'Это всего лишь пересказ'), false);
     assert.equal(board.addSourceInquiryLead(id, 'statement', 'old', 'Старая версия', { statements }), false);
     assert.equal(board.addSourceInquiryLead(id, 'evidence', 'unknown', 'Не найдена', { evidenceIds: [] }), false);
-    assert.equal(board.addSourceInquiryLead(id, 'statement', 'claim-a', 'Свидетель повторяет слух', { statements }), true);
-    assert.equal(board.addSourceInquiryLead(id, 'statement', 'claim-a', 'Повтор', { statements }), false);
+    assert.equal(board.addSourceInquiryLead(id, 'statement', 'claim-a', 'Исходный пересказ не является независимым источником', { statements }), false);
+    assert.equal(board.addSourceInquiryLead(id, 'statement', 'claim-b', 'Независимое личное наблюдение официанта', { statements }), true);
+    assert.equal(board.addSourceInquiryLead(id, 'statement', 'claim-b', 'Повтор', { statements }), false);
     assert.equal(board.addSourceInquiryLead(id, 'evidence', 'log', 'Запись не совпадает со временем', { evidenceIds: ['log'] }), true);
     const restored = runtime.restore(JSON.parse(JSON.stringify(board.toJSON())));
     assert.equal(restored.sourceInquiries[0].leads.length, 2);
@@ -228,14 +232,18 @@ test('investigation checklist tracks player-created source inquiries without inv
     board.setCase('case-002');
     const hypothesis = board.addHypothesis('Слух о <посетителе>');
     board.linkHypothesis(hypothesis, 'statement', 'claim-a', 'pending');
-    const statements = [{ id: 'claim-a', status: 'active', corroboratesRumorIds: ['rumor-one'] }];
+    const statements = [
+        { id: 'claim-a', npcId: 'bartender', status: 'active', directObservation: false, corroboratesRumorIds: ['rumor-one'] },
+        { id: 'claim-b', npcId: 'waiter', status: 'active', directObservation: true, sourceName: 'Официант' }
+    ];
     const inquiry = board.startSourceInquiry(hypothesis, 'rumor-one', statements);
     const leads = () => board.getInvestigationChecklist({ statements }).nextActions.filter(item => item.id === inquiry);
     assert.equal(leads().length, 1);
     assert.equal(leads()[0].status, 'pending');
     assert.match(leads()[0].text, /Найдите доступное показание/);
     assert.doesNotMatch(leads()[0].text, /личность посетителя установлена/);
-    board.addSourceInquiryLead(inquiry, 'statement', 'claim-a', 'Это пересказ', { statements });
+    assert.equal(board.addSourceInquiryLead(inquiry, 'statement', 'claim-a', 'Это пересказ', { statements }), false);
+    assert.equal(board.addSourceInquiryLead(inquiry, 'statement', 'claim-b', 'Независимое личное наблюдение', { statements }), true);
     assert.equal(leads()[0].status, 'available');
     const loaded = runtime.restore(JSON.parse(JSON.stringify(board.toJSON())));
     assert.equal(loaded.getInvestigationChecklist({ statements }).nextActions.find(item => item.id === inquiry).status, 'available');
@@ -893,7 +901,7 @@ test('inquiry jump opens the hypothesis and moves keyboard focus without navigat
 });
 
 test('board UI supports select-and-place without dragging and rejects unavailable evidence', () => {
-    const context = vm.createContext({ document: { getElementById: () => null }, events: { on() {} } });
+    const context = vm.createContext({ document: { getElementById: () => null }, events: { on() {} }, getObjectById: id => ({ name: id }) });
     vm.runInContext(readFileSync(resolve('assets/js/ui/boardUI.js'), 'utf8'), context);
     const ui = vm.runInContext('Object.create(BoardUI.prototype)', context);
     const states = [];
@@ -905,25 +913,36 @@ test('board UI supports select-and-place without dragging and rejects unavailabl
         querySelector: selector => selector === '#board-selection-help' ? help : selector === '#board-quick-placement' ? quickPlacement : null };
     ui.inventory = { evidence: ['letter'] };
     let placed = null;
-    ui.board = { getAvailableEvidence: ids => ids, placeEvidence(evidence, slot) { placed = [evidence, slot]; return true; } };
+    ui.board = {
+        slots: [{ id: 'slot-1', evidenceId: null }],
+        evidenceOnBoard: [],
+        getAvailableEvidence: ids => ids.filter(id => !ui.board.evidenceOnBoard.includes(id)),
+        placeEvidence(evidence, slot) {
+            placed = [evidence, slot];
+            this.slots[0].evidenceId = evidence;
+            this.evidenceOnBoard.push(evidence);
+            return true;
+        }
+    };
     ui._selectEvidence('missing');
     assert.equal(ui._selectedEvidenceId, undefined);
     ui._selectEvidence('letter');
     assert.equal(ui._selectedEvidenceId, 'letter');
-    assert.match(help.textContent, /Улика выбрана/);
+    assert.match(help.textContent, /Выбрано: «letter»/);
     assert.equal(quickPlacement.hidden, false);
     ui._selectEvidence('letter');
     assert.equal(quickPlacement.hidden, true);
     ui._selectEvidence('letter');
     assert.equal(ui._placeSelectedEvidence('slot-1'), true);
     assert.deepEqual(placed, ['letter', 'slot-1']);
-    assert.equal(ui._selectedEvidenceId, null);
+    assert.equal(ui._selectedEvidenceId, 'letter');
+    assert.equal(quickPlacement.hidden, true);
     assert.equal(ui._placeSelectedEvidence('slot-2'), false);
     assert.ok(states.some(([key, value]) => key === 'aria-pressed' && value === 'true'));
 });
 
 test('board quick placement offers labeled slots without inserting raw slot metadata', () => {
-    const context = vm.createContext({ document: { getElementById: () => null }, events: { on() {} } });
+    const context = vm.createContext({ document: { getElementById: () => null }, events: { on() {} }, getObjectById: id => ({ name: id }) });
     vm.runInContext(readFileSync(resolve('assets/js/ui/boardUI.js'), 'utf8'), context);
     const ui = vm.runInContext('Object.create(BoardUI.prototype)', context);
     const listeners = new Map();
@@ -1098,4 +1117,26 @@ test('Lora autonomous verification appears only after the detective learns the r
     board.setCase('case-001');
     assert.equal(board.getInvestigationChecklist({ loraReportKnown: true,
         loraVerificationOutcome: 'no_independent_evidence' }).nextActions.length, 0);
+});
+
+test('quick linking adds an acquired clue to an open hypothesis without placing or duplicating it', () => {
+    const context = vm.createContext({ document: { getElementById: () => null }, events: { on() {}, emit() {} },
+        getObjectById: id => ({ name: id }) });
+    for (const file of ['assets/js/systems/board.js', 'assets/js/ui/boardUI.js']) {
+        vm.runInContext(readFileSync(resolve(file), 'utf8'), context);
+    }
+    const ui = vm.runInContext('Object.create(BoardUI.prototype)', context);
+    ui.board = vm.runInContext('new InvestigationBoard()', context);
+    ui.inventory = { evidence: ['guest_book'] };
+    const idea = ui.board.addHypothesis('Запись появилась позже');
+    const before = JSON.stringify(ui.board.slots);
+    ui._selectedEvidenceId = 'unknown';
+    assert.equal(ui._linkSelectedEvidence(idea, 'for'), false);
+    ui._selectedEvidenceId = 'guest_book';
+    assert.equal(ui._linkSelectedEvidence(idea, 'pending'), true);
+    assert.equal(ui._linkSelectedEvidence(idea, 'for'), false);
+    assert.equal(JSON.stringify(ui.board.slots), before);
+    assert.deepEqual(JSON.parse(JSON.stringify(ui.board.toJSON().hypotheses[0].links)),
+        [{ kind: 'evidence', sourceId: 'guest_book', stance: 'pending' }]);
+    assert.deepEqual(ui.inventory.evidence, ['guest_book']);
 });

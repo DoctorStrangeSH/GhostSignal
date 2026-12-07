@@ -40,12 +40,17 @@ class NavigationController {
             });
         });
         document.querySelectorAll('.sidebar-tab').forEach(tab => {
+            if (!tab.dataset.tab) return;
             tab.addEventListener('click', () => {
                 const id = tab.dataset.tab;
                 app._switchTab(id);
                 events.emit('tab:switched', id);
             });
         });
+        document.getElementById('btn-case-scene')?.addEventListener('click', () => this.setCaseWorkspace('scene'));
+        if (typeof matchMedia === 'function') {
+            matchMedia('(max-width: 900px)').addEventListener('change', () => this.syncWorkspaceButtons());
+        }
         document.getElementById('btn-map')?.addEventListener('click', () => {
             app.navigateTo('screen-map');
             app.mapRenderer?.render();
@@ -72,7 +77,7 @@ class NavigationController {
             if (!question) return;
 
             events.emit('modal:show', {
-                title: '💡 ПОДСКАЗКА',
+                title: 'Подсказка',
                 body: `<p>${question.hint}</p>`,
                 footer: '<button class="terminal-btn" data-bs-dismiss="modal">ПОНЯТНО</button>'
             });
@@ -119,6 +124,8 @@ class NavigationController {
                     return;
                 }
             }
+            if (event.defaultPrevented || event.altKey || event.metaKey ||
+                event.target?.closest?.('input, textarea, select, [contenteditable], [role="dialog"]')) return;
             if (event.key === 'm' && !event.ctrlKey && app.currentScreen === 'screen-case-active') {
                 event.preventDefault();
                 app.navigateTo('screen-map');
@@ -146,6 +153,7 @@ class NavigationController {
             screen.classList.add('active');
             this.app.currentScreen = screenId;
             if (screenId === 'screen-main-menu') this.syncContinueButton();
+            if (screenId === 'screen-case-active') this.setCaseWorkspace('scene');
         }
     }
 
@@ -167,6 +175,26 @@ class NavigationController {
         const panel = document.getElementById(tabId);
         if (tab) tab.classList.add('active');
         if (panel) panel.classList.add('active');
+        if (tab && panel) this.setCaseWorkspace('notebook');
         if (tabId === 'tab-board') this.app.boardUI?.render();
+    }
+
+    setCaseWorkspace(workspace) {
+        const screen = document.getElementById('screen-case-active');
+        if (!screen) return;
+        screen.dataset.workspace = workspace;
+        this.syncWorkspaceButtons();
+    }
+
+    syncWorkspaceButtons() {
+        const screen = document.getElementById('screen-case-active');
+        if (!screen) return;
+        const showScene = screen.dataset.workspace === 'scene';
+        const narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 900px)').matches;
+        for (const button of screen.querySelectorAll('.sidebar-tab')) {
+            const pressed = button.id === 'btn-case-scene' ? showScene
+                : (!narrow || !showScene) && button.classList.contains('active');
+            button.setAttribute('aria-pressed', String(pressed));
+        }
     }
 }

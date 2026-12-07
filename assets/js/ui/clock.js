@@ -1,7 +1,8 @@
+const CLOCK_PERIOD_NAMES = { dawn: "Рассвет", day: "День", evening: "Вечер", night: "Ночь" };
+
 class ClockUI {
     constructor() {
         this.timeEl = document.getElementById('game-time');
-        this.iconEl = document.querySelector('.time-icon');
         this.dayEl = document.getElementById('game-day');
         this.body = document.body;
     }
@@ -10,14 +11,12 @@ class ClockUI {
     update(gameTime) {
         const timeData = {
             formatted: gameTime.getFormatted(),
-            icon: gameTime.getIcon(),
             day: gameTime.day,
             period: gameTime.getPeriod()
         };
         
         // Обновляем DOM
         if (this.timeEl) this.timeEl.textContent = timeData.formatted;
-        if (this.iconEl) this.iconEl.textContent = timeData.icon;
         if (this.dayEl) this.dayEl.textContent = timeData.day;
         
         // Обновляем классы на body для смены темы
@@ -27,8 +26,7 @@ class ClockUI {
         // Обновляем подвал
         const footerCmd = document.getElementById('footer-cmd');
         if (footerCmd) {
-            const periodName = timeData.period.toUpperCase();
-            footerCmd.textContent = `период_${periodName}`;
+            footerCmd.textContent = CLOCK_PERIOD_NAMES[timeData.period] ?? "Смена";
         }
     }
     
@@ -55,7 +53,7 @@ class ClockUI {
         
         // Уведомление о смене периода
         events.emit('notification:show', {
-            message: `Время суток изменилось: ${oldPeriod} → ${newPeriod}`,
+            message: `Время суток изменилось: ${CLOCK_PERIOD_NAMES[oldPeriod] ?? oldPeriod} → ${CLOCK_PERIOD_NAMES[newPeriod] ?? newPeriod}`,
             type: 'info',
             duration: 3000
         });

@@ -12,7 +12,7 @@ test('noir world stylesheet is loaded after base art direction', () => {
 test('precinct and atlas use shipped artwork instead of placeholder backgrounds', () => {
     const css = read('assets/css/noir-world.css');
     assert.match(css, /scene-location-police_station[\s\S]*police-precinct-noir\.webp/);
-    assert.match(css, /map-background[\s\S]*city-map-noir\.webp/);
+    assert.match(read('assets/css/components/map.css'), /map-background[\s\S]*city-map-noir\.webp/);
     for (const name of ['police-precinct-noir.webp', 'city-map-noir.webp']) {
         const file = new URL(`../assets/art/world/${name}`, import.meta.url);
         assert.ok(statSync(file).size > 20000, `${name} is missing or too small`);
@@ -24,5 +24,5 @@ test('city locations are keyboard-accessible buttons', () => {
     assert.match(renderer, /document\.createElement\('button'\)/);
     assert.match(renderer, /el\.type = 'button'/);
     assert.match(renderer, /setAttribute\('aria-label'/);
-    assert.match(read('assets/css/noir-world.css'), /\.map-marker:focus-visible/);
+    assert.match(read('assets/css/components/map.css'), /\.map-marker:focus-visible/);
 });

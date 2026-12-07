@@ -90,6 +90,7 @@ registerData('npc', {
         role: "Жена жертвы",
         description: "Высокая элегантная женщина в чёрном. Знает о романе мужа. Наняла детектива, чтобы следить за ним.",
         icon: "👩‍⚖️",
+        portrait: "assets/art/portraits/victoria-blackwood.webp",
         mood: "cold",
         schedule: {
             awake: { start: 9, end: 22 },
@@ -112,6 +113,7 @@ registerData('npc', {
         role: "Патологоанатом",
         description: "Уставший человек в белом халате. Видел слишком много смертей. Говорит цинично, но дело знает.",
         icon: "🧑‍⚕️",
+        portrait: "assets/art/portraits/doctor-harris.webp",
         mood: "cynical",
         schedule: {
             awake: { start: 8, end: 20 },

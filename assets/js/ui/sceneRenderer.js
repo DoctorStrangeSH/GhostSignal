@@ -24,11 +24,13 @@ class SceneRenderer {
             return;
         }
 
+        const newScene = this.currentScene !== location;
         this.currentScene = location;
 
         // Очищаем и рендерим
         this.container.innerHTML = '';
         this._renderPlaceholder(location);
+        if (newScene) this.container.scrollTop = 0;
 
         // Анимация появления
         this.container.style.opacity = '0';
@@ -45,7 +47,7 @@ class SceneRenderer {
         wrapper.className = 'scene-placeholder-wrapper';
 
         const isNight = this.locationManager?.gameTime?.isNighttime() || false;
-        const timeIcon = isNight ? '🌙' : '☀️';
+        const timeIcon = isNight ? 'moon' : 'sun';
         const periodName = isNight ? 'Ночь' : 'День';
 
         let items = [];
@@ -76,7 +78,7 @@ class SceneRenderer {
             navBar.appendChild(exitBtn);
         }
 
-        wrapper.appendChild(navBar);
+        if (navBar.childElementCount) wrapper.appendChild(navBar);
 
         // Атмосферная панель сцены: тип локации и время суток задают визуальный тон.
         const sceneType = String(location.type || 'default').replace(/[^a-z0-9_-]/gi, '');
@@ -88,33 +90,37 @@ class SceneRenderer {
         sceneArt.setAttribute('role', 'img');
         sceneArt.setAttribute('aria-label', `${location.name}, ${periodName.toLowerCase()}`);
 
-        const artIcon = document.createElement('span');
+        const artIcon = document.createElement('img');
         artIcon.className = 'scene-art-icon';
-        artIcon.setAttribute('aria-hidden', 'true');
-        artIcon.textContent = location.icon || '📍';
+        artIcon.alt = '';
+        artIcon.src = 'assets/icons/terminal/scene.png';
 
         const artCaption = document.createElement('span');
         artCaption.className = 'scene-art-caption';
         artCaption.textContent = periodName.toUpperCase();
 
         sceneArt.append(artIcon, artCaption);
-        wrapper.appendChild(sceneArt);
+        const folio = document.createElement('div');
+        folio.className = 'scene-folio';
+        folio.appendChild(sceneArt);
+        wrapper.appendChild(folio);
 
         // === ЗАГОЛОВОК ===
         const header = document.createElement('div');
         header.className = 'scene-placeholder-header';
         header.innerHTML = `
+            <div class="scene-overline">Осмотр места</div>
             <h2 class="scene-title">${location.name}</h2>
             <p class="scene-description">${location.description || ''}</p>
         `;
-        wrapper.appendChild(header);
+        folio.appendChild(header);
 
         // === ИНФО-ПАНЕЛЬ ===
         const infoPanel = document.createElement('div');
         infoPanel.className = 'scene-info-panel';
         infoPanel.innerHTML = `
             <div class="scene-info-badge time-badge">
-                <span class="badge-icon">${timeIcon}</span>
+                ${this._icon(timeIcon)}
                 <span>${periodName}</span>
             </div>
         `;
@@ -122,7 +128,7 @@ class SceneRenderer {
         if (typeInfo) {
             infoPanel.innerHTML += `
                 <div class="scene-info-badge type-badge">
-                    <span class="badge-icon">${typeInfo.icon}</span>
+                    ${this._icon(typeInfo.icon)}
                     <span>${typeInfo.label}</span>
                 </div>
             `;
@@ -130,27 +136,47 @@ class SceneRenderer {
         if (location.hours && !(location.hours.open === 0 && location.hours.close === 24)) {
             infoPanel.innerHTML += `
                 <div class="scene-info-badge hours-badge open">
-                    <span class="badge-icon">🕐</span>
+                    ${this._icon('clock')}
                     <span>${location.hours.open}:00–${location.hours.close}:00</span>
                 </div>
             `;
         }
-        wrapper.appendChild(infoPanel);
+        header.appendChild(infoPanel);
 
         // === NPC ===
         if (npcsHere.length > 0) {
             const sec = document.createElement('div');
             sec.className = 'scene-section';
-            sec.innerHTML = '<h3 class="scene-section-title">👥 Присутствуют</h3><div class="scene-npc-chips"></div>';
+            sec.innerHTML = this._sectionTitle('contacts', 'Кого можно встретить', npcsHere.length) + '<div class="scene-npc-chips"></div>';
             const list = sec.querySelector('.scene-npc-chips');
             npcsHere.forEach(npc => {
-                const chip = document.createElement('div');
+                const chip = document.createElement('button');
+                chip.type = 'button';
                 chip.className = 'scene-npc-chip';
-                chip.innerHTML = `
-                    <span class="npc-chip-icon">${npc.icon}</span>
-                    <span class="npc-chip-name">${npc.name}</span>
-                    <span class="npc-chip-role">${npc.role}</span>
-                `;
+                const portrait = document.createElement('span');
+                portrait.className = 'npc-chip-icon';
+                portrait.setAttribute('aria-hidden', 'true');
+                const showInitials = () => {
+                    portrait.textContent = String(npc.name || '').trim().split(/\s+/)
+                        .slice(0, 2).map(part => [...part][0]).join('').toUpperCase() || '—';
+                };
+                if (npc.portrait) {
+                    const image = document.createElement('img');
+                    image.alt = '';
+                    image.decoding = 'async';
+                    image.addEventListener('error', showInitials, { once: true });
+                    portrait.appendChild(image);
+                    image.src = npc.portrait;
+                } else {
+                    showInitials();
+                }
+                const name = document.createElement('span');
+                name.className = 'npc-chip-name';
+                name.textContent = npc.name || 'Неизвестно';
+                const role = document.createElement('span');
+                role.className = 'npc-chip-role';
+                role.textContent = npc.role || '';
+                chip.append(portrait, name, role);
                 chip.addEventListener('click', () => {
                     if (npc.availableForChat) events.emit('npc:chat', npc.id);
                     else events.emit('npc:call', npc.id);
@@ -164,17 +190,18 @@ class SceneRenderer {
         if (items.length > 0) {
             const sec = document.createElement('div');
             sec.className = 'scene-section';
-            sec.innerHTML = '<h3 class="scene-section-title">🔍 Объекты для осмотра</h3><div class="scene-objects-grid"></div>';
+            sec.innerHTML = this._sectionTitle('search', 'Объекты для осмотра', items.length) + '<div class="scene-objects-grid"></div>';
             const grid = sec.querySelector('.scene-objects-grid');
 
             items.forEach(itemId => {
                 const obj = getObjectById(itemId);
                 if (!obj) return;
 
-                const card = document.createElement('div');
+                const card = document.createElement('button');
+                card.type = 'button';
                 card.className = 'scene-object-card';
                 card.innerHTML = `
-                    <span class="object-card-icon">${obj.icon || '📌'}</span>
+                    ${this._icon(obj.isEvidence ? 'archive' : 'search')}
                     <span class="object-card-name">${obj.name || itemId}</span>
                     ${obj.isEvidence ? '<span class="object-card-badge">УЛИКА</span>' : ''}
                 `;
@@ -192,15 +219,15 @@ class SceneRenderer {
         if (subLocations.length > 0) {
             const sec = document.createElement('div');
             sec.className = 'scene-section';
-            sec.innerHTML = '<h3 class="scene-section-title">🚪 Войти</h3><div class="scene-sublocations-list"></div>';
+            sec.innerHTML = this._sectionTitle('scene', 'Куда пройти', subLocations.length) + '<div class="scene-sublocations-list"></div>';
             const list = sec.querySelector('.scene-sublocations-list');
             subLocations.forEach(sub => {
                 const btn = document.createElement('button');
                 btn.className = 'scene-sublocation-btn';
                 btn.innerHTML = `
-                    <span class="sublocation-icon">${sub.icon || '📍'}</span>
+                    ${this._icon('scene')}
                     <span class="sublocation-name">${sub.name}</span>
-                    <span class="sublocation-arrow">→</span>
+                    <span class="sublocation-arrow" aria-hidden="true">→</span>
                 `;
                 btn.addEventListener('click', () => {
                     if (this.locationManager) this.locationManager.travelTo(sub.id);
@@ -214,6 +241,14 @@ class SceneRenderer {
         this.container.appendChild(wrapper);
     }
 
+    _icon(name) {
+        return `<img class="terminal-icon" src="assets/icons/terminal/${name}.png" width="64" height="64" alt="">`;
+    }
+
+    _sectionTitle(icon, text, count) {
+        return `<h3 class="scene-section-title">${this._icon(icon)} <span>${text}</span><small aria-hidden="true">${count}</small></h3>`;
+    }
+
     _onObjectClick(itemId, obj) {
         if (!obj) obj = getObjectById(itemId);
         if (!obj) return;
@@ -225,7 +260,7 @@ class SceneRenderer {
         const examineText = obj.interactions?.examine?.text || description;
 
         events.emit('modal:show', {
-            title: `${obj.icon || '📌'} ${name}`,
+            title: name,
             body: `
                 <div style="font-family: var(--font-serif); font-size: 15px; color: var(--text-primary); line-height: 1.8;">
                     <p>${examineText}</p>
@@ -251,11 +286,11 @@ class SceneRenderer {
 
     _getTypeInfo(type) {
         const t = {
-            'public': { icon: '🏢', label: 'Публичное место' },
-            'private': { icon: '🏠', label: 'Частная территория' },
-            'crime_scene': { icon: '🚨', label: 'Место преступления' },
-            'evening_venue': { icon: '🍸', label: 'Вечернее заведение' },
-            'street': { icon: '🏚️', label: 'Улица' }
+            'public': { icon: 'scene', label: 'Публичное место' },
+            'private': { icon: 'scene', label: 'Частная территория' },
+            'crime_scene': { icon: 'warning', label: 'Место преступления' },
+            'evening_venue': { icon: 'moon', label: 'Вечернее заведение' },
+            'street': { icon: 'map', label: 'Улица' }
         };
         return t[type] || null;
     }

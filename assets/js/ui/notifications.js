@@ -4,7 +4,9 @@ class NotificationManager {
         this.queue = [];
         this._createContainer();
         this._bindEvents();
-        window.addEventListener('resize', () => this._updatePosition());
+        this.active = false;
+        this.pendingTimer = null;
+        document.addEventListener('hidden.bs.modal', () => this._schedule());
     }
 
     _createContainer() {
@@ -13,24 +15,7 @@ class NotificationManager {
         this.container.setAttribute('role', 'status');
         this.container.setAttribute('aria-live', 'polite');
         this.container.setAttribute('aria-atomic', 'false');
-        this._updatePosition();
         document.body.appendChild(this.container);
-    }
-
-    _updatePosition() {
-        if (!this.container) return;
-        const isMobile = window.innerWidth < 768;
-
-        this.container.style.cssText = `
-            position: fixed;
-            ${isMobile ? 'top: 56px; left: 8px; right: 8px;' : 'top: 60px; right: 16px;'}
-            z-index: 2000;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            pointer-events: none;
-            ${isMobile ? '' : 'width: 360px;'}
-        `;
     }
 
     _bindEvents() {
@@ -51,72 +36,50 @@ class NotificationManager {
     }
 
     show(message, type = 'info', duration = 3000) {
+        this.queue.push({ message, type, duration });
+        if (this.queue.length > 12) this.queue.shift();
+        this._schedule();
+    }
+
+    _schedule() {
+        if (this.active || this.pendingTimer !== null || !this.queue.length) return;
+        // A case-opening event often queues a dialog in the same frame.
+        this.pendingTimer = setTimeout(() => {
+            this.pendingTimer = null;
+            if (document.body.classList.contains('modal-open') ||
+                document.querySelector('#universal-modal.show')) return;
+            this._render(this.queue.shift());
+        }, 100);
+    }
+
+    _render({ message, type, duration }) {
         const icons = {
-            info: 'ℹ️', success: '✅', warning: '⚠️',
-            error: '❌', system: '🖥️', evidence: '🔍', discovery: '⚖️'
+            info: 'info', success: 'check', warning: 'warning',
+            error: 'warning', system: 'system', evidence: 'search', discovery: 'discovery'
         };
-
-        const colors = {
-            info: 'rgba(240, 192, 64, 0.3)',
-            success: 'rgba(76, 175, 80, 0.3)',
-            warning: 'rgba(255, 152, 0, 0.3)',
-            error: 'rgba(192, 57, 43, 0.3)',
-            system: 'rgba(136, 136, 204, 0.3)',
-            evidence: 'rgba(240, 192, 64, 0.3)', discovery: 'rgba(125, 196, 189, 0.48)'
-        };
-
+        const category = Object.hasOwn(icons, type) ? type : 'info';
         const notification = document.createElement('div');
-        notification.className = `notification notification--${Object.hasOwn(icons, type) ? type : 'info'}`;
-        notification.style.cssText = `
-            background: rgba(13, 10, 8, 0.95);
-            border: 1px solid ${colors[type] || colors.info};
-            border-left: 3px solid ${colors[type] || colors.info};
-            color: var(--text-bright);
-            padding: 10px 14px;
-            font-family: var(--font-mono);
-            font-size: 11px;
-            pointer-events: none;
-            border-radius: var(--radius-sm);
-            box-shadow: var(--shadow-md);
-            animation: notif-in 0.3s ease-out;
-            transition: opacity 0.3s, transform 0.3s;
-            backdrop-filter: blur(10px);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        `;
+        notification.className = `notification notification--${category}`;
 
-        const icon = document.createElement('span');
+        const icon = document.createElement('img');
         icon.className = 'notification-icon';
+        icon.setAttribute('alt', '');
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = icons[type] || '•';
+        icon.src = `assets/icons/terminal/${icons[category]}.png`;
         const content = document.createElement('span');
         content.className = 'notification-text';
         content.textContent = String(message ?? '');
         notification.append(icon, content);
 
+        this.active = true;
         this.container.appendChild(notification);
-
-        // Удаляем старые (больше 4)
-        const all = this.container.querySelectorAll('.notification');
-        if (all.length > 4) all[0].remove();
-
         setTimeout(() => {
-            notification.style.opacity = '0';
-            notification.style.transform = 'translateX(20px)';
-            setTimeout(() => notification.remove(), 300);
+            notification.remove();
+            this.active = false;
+            this._schedule();
         }, duration);
     }
 }
-
-const notifStyle = document.createElement('style');
-notifStyle.textContent = `
-    @keyframes notif-in {
-        from { opacity: 0; transform: translateX(30px); }
-        to { opacity: 1; transform: translateX(0); }
-    }
-`;
-document.head.appendChild(notifStyle);
 
 document.addEventListener('DOMContentLoaded', () => {
     window.notifications = new NotificationManager();

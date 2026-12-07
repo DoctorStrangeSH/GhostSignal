@@ -190,6 +190,9 @@ class App {
         this.investigationBoard = InvestigationBoard.fromJSON(this.progress.boardData);
         // Legacy snapshots had no case ID; associate them with the active saved case.
         this.investigationBoard.setCase(this.progress.activeCase, true);
+        // A clue on the board is still owned by the player, but is no longer
+        // available for a second placement from the inventory pool.
+        this.inventory.reconcileBoardEvidence(this.investigationBoard.evidenceOnBoard);
         this.dialogueEngine.setInvestigationBoard(this.investigationBoard);
         this.boardUI = new BoardUI('board-area'); this.boardUI.setBoard(this.investigationBoard); this.boardUI.setInventory(this.inventory); this.boardUI.setMemoryService(this.npcMemoryService); this.boardUI.setLocationManager(this.locationManager); this.boardUI.setRelationshipService(this.npcRelationshipService);
 
@@ -220,7 +223,10 @@ class App {
         this.difficultySystem = new DifficultySystem();
         this.interrogationSystem = InterrogationSystem.fromJSON(this.progress.interrogationData);
         this.alternateEndings = new AlternateEndings();
-        this.deductionScreen = new DeductionScreen(this.inventory);
+        this.deductionScreen = new DeductionScreen(this.inventory, {
+            memory: this.npcMemoryService,
+            isCaseActive: id => this.caseManager?.currentCase?.id === id && this.caseManager.caseState === 'active'
+        });
 
         this.authManager = new AuthManager();
         this.cloudStorage = new CloudStorage(this.authManager);
@@ -228,7 +234,7 @@ class App {
         this.authUI = new AuthUI(this.authManager);
 
         this.detectiveThoughts = new DetectiveThoughts();
-        this.locationIntro = new LocationIntro();
+        this.locationIntro = new LocationIntro(() => this.caseManager?.currentCase, () => this.locationManager?.currentLocation);
         this.ambientSounds = new AmbientSounds();
 
         if (storage.hasSave() && this.caseController.canResume()) {
@@ -319,13 +325,28 @@ class App {
             <h4>🎮 Сложность</h4>
             <div class="difficulty-options">${Object.entries(diff.levels).map(([k,v]) => `<button class="terminal-btn diff-btn ${k===diff.currentDifficulty?'active':''}" data-diff="${k}">${v.icon} ${v.name}</button>`).join('')}</div>
             <p class="diff-desc">${cur.description}</p>
+            <hr><h4>Помощь в расследовании</h4>
+            <label class="investigation-leads-setting">
+                <input id="toggle-investigation-leads" type="checkbox" ${storage.get('investigation_leads', true) !== false ? 'checked' : ''} aria-describedby="investigation-leads-description">
+                <span>Зацепки на доске</span>
+            </label>
+            <p id="investigation-leads-description" class="diff-desc">По запросу покажет один шаг на основе найденных фактов. Можно отключить зацепки и список следственных задач. Улики, версии и ход дела не меняются.</p>
+            <p id="investigation-leads-status" class="diff-desc" role="status"></p>
             <hr><h4>📖 Обучение</h4><button id="btn-restart-tutorial" class="terminal-btn">🔄 ПРОЙТИ ЗАНОВО</button>
             <hr><h4>🔄 Сброс</h4><button id="btn-reset-case" class="terminal-btn" style="border-color:var(--accent-red-bright);">🗑️ ДЕЛО ЗАНОВО</button>
             <button id="btn-reset-all" class="terminal-btn" style="border-color:var(--accent-red-bright);">💀 СБРОСИТЬ ВСЁ</button>
-            <hr><h4>🏆 Достижения · ${this.achievementSystem.getSummary().unlocked}/${this.achievementSystem.getSummary().total}</h4><div class="achievements-grid">${this.achievementSystem.getAll().map(a => `<div class="achievement-card ${a.unlocked?'unlocked':'locked'}"><span class="achievement-icon">${a.unlocked?a.icon:'🔒'}</span><div class="achievement-info"><div class="achievement-name">${a.unlocked || !a.secret ? a.name : 'СЕКРЕТНОЕ ДОСТИЖЕНИЕ'}</div><div class="achievement-desc">${a.unlocked || !a.secret ? a.description : 'Условие скрыто. Продолжайте расследование.'}</div></div><span class="achievement-rarity rarity-${a.rarity}">${a.rarity}</span></div>`).join('')}</div>
+            <hr>${AchievementScreen.settingsSummary(this.achievementSystem)}
         `;
         footer.innerHTML = '<button class="terminal-btn" data-bs-dismiss="modal">ЗАКРЫТЬ</button>';
         const modal = new bootstrap.Modal(document.getElementById('universal-modal')); modal.show();
+        body.querySelector('#toggle-investigation-leads')?.addEventListener('change', event => {
+            const checkbox = event.currentTarget;
+            const saved = storage.set('investigation_leads', checkbox.checked);
+            if (!saved) checkbox.checked = storage.get('investigation_leads', true) !== false;
+            const status = body.querySelector('#investigation-leads-status');
+            if (status) status.textContent = saved ? '' : 'Не удалось сохранить настройку.';
+            this.boardUI?.render();
+        });
         body.querySelectorAll('.diff-btn').forEach(b => b.addEventListener('click', () => { diff.setDifficulty(b.dataset.diff); modal.hide(); this._showOptionsMenu(); }));
         body.querySelector('#btn-restart-tutorial')?.addEventListener('click', () => { this.tutorialSystem.reset(); modal.hide(); setTimeout(() => this.tutorialSystem.start(), 500); });
         body.querySelector('#btn-reset-case')?.addEventListener('click', () => {
@@ -394,9 +415,16 @@ class App {
         if (!snapshot) return false;
 
         const sameCase = snapshot.caseId === caseId;
+        // Reject cross-case snapshots before resolving the NPC's active dialogue.
+        // Resolving first can trigger case-specific lookup side effects for stale data.
+        if (!sameCase) {
+            this.progress.dialogueData = null;
+            return false;
+        }
+
         const expectedDialogueId = this.npcManager?.getDialogueForNPC?.(snapshot.npcId);
         const belongsToActiveCase = expectedDialogueId === snapshot.dialogueId;
-        const restored = sameCase && belongsToActiveCase &&
+        const restored = belongsToActiveCase &&
             this.callInterface?.restoreActiveDialogue(snapshot);
 
         if (!restored) this.progress.dialogueData = null;

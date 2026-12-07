@@ -1,5 +1,7 @@
 class LocationIntro {
-    constructor() {
+    constructor(getCase = () => null, getLocationId = () => null) {
+        this.getCase = getCase;
+        this.getLocationId = getLocationId;
         // Загружаем сохранённые интро
         const saved = storage.get('shown_intros');
         this.shownIntros = saved || {};
@@ -11,21 +13,22 @@ class LocationIntro {
             const location = getLocationById(data.locationId);
             if (!location) return;
 
-            // Показываем только при первом посещении
-            if (this.shownIntros[data.locationId]) return;
-            
-            // Отмечаем как показанное и сохраняем
-            this.shownIntros[data.locationId] = true;
-            storage.set('shown_intros', this.shownIntros);
+            const { locationId } = data;
+            const activeCase = this.getCase();
+            if (this.shownIntros[locationId] || activeCase?.scenes?.some(scene =>
+                scene.locationId === locationId && scene.trigger === `first_visit:${locationId}`)) return;
 
-            const intro = this._getIntro(data.locationId);
-            if (intro) {
-                setTimeout(() => {
-                    this._showIntro(location, intro);
-                }, 600);
-            }
+            const intro = this._getIntro(locationId);
+            if (!intro) return;
+            setTimeout(() => {
+                if (this.getCase() !== activeCase || this.getLocationId() !== locationId || this.shownIntros[locationId]) return;
+                this.shownIntros[locationId] = true;
+                storage.set('shown_intros', this.shownIntros);
+                this._showIntro(location, intro);
+            }, 600);
+
         });
-        
+
         // Сброс при начале нового дела
         events.on('case:started', () => {
             this.shownIntros = {};

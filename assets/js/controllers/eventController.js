@@ -12,9 +12,16 @@ class EventController {
         this.bound = false;
         this.pageHideHandler = null;
         this.pendingModalData = [];
+        this.pendingIncomingCalls = [];
+        this.modalReturnFocusElement = null;
+        this.modalKeydownHandler = null;
+        this.modalBackdropHandler = null;
+        this.activeModalData = null;
         this.modalElement = null;
-        this.modalHiddenHandler = null;
+        this.modalShowHandler = null;
         this.modalHideHandler = null;
+        this.modalHiddenHandler = null;
+        this.modalIsShowing = false;
         this.modalIsHiding = false;
     }
 
@@ -87,23 +94,111 @@ class EventController {
         // во время перехода предыдущего окна, оставляя backdrop без владельца.
         this.modalElement = typeof document !== 'undefined' ? document.getElementById('universal-modal') : null;
         if (this.modalElement && !this.modalHiddenHandler) {
-            this.modalHideHandler = () => { this.modalIsHiding = true; };
-            this.modalHiddenHandler = () => {
-                this.modalIsHiding = false;
-                const next = this.pendingModalData.shift();
-                if (next) this._showModal(next);
+            // Bootstrap marks the transition before the .show class is added.
+            // Track the lifecycle event so synchronous narrative bursts cannot
+            // race the opening animation and silently lose queued windows.
+            this.modalShowHandler = () => {
+                this.modalIsShowing = true;
+                // Capture the opener at the Bootstrap lifecycle boundary as well
+                // as at modal:show. This covers callers that open the modal
+                // through a shared event queue or trigger Bootstrap directly.
+                if (!this.modalReturnFocusElement && typeof document !== 'undefined') {
+                    const activeElement = document.activeElement;
+                    if (activeElement && activeElement !== document.body &&
+                        !this.modalElement.contains(activeElement)) {
+                        this.modalReturnFocusElement = activeElement;
+                    }
+                }
             };
+            this.modalHideHandler = () => {
+                this.modalIsShowing = false;
+                this.modalIsHiding = true;
+            };
+            this.modalHiddenHandler = () => {
+                this.activeModalData = null;
+                this.modalIsShowing = false;
+                this.modalIsHiding = false;
+                if (this._drainPresentations()) return;
+
+                // Restore keyboard focus only after the final modal in a queued
+                // narrative sequence has closed. Intermediate windows must not
+                // send focus behind the next dialog.
+                const returnTarget = this.modalReturnFocusElement;
+                this.modalReturnFocusElement = null;
+                if (returnTarget?.isConnected && !returnTarget.disabled &&
+                    typeof returnTarget.focus === 'function') {
+                    returnTarget.focus({ preventScroll: true });
+                }
+            };
+            this.modalElement.addEventListener('show.bs.modal', this.modalShowHandler);
             this.modalElement.addEventListener('hide.bs.modal', this.modalHideHandler);
             this.modalElement.addEventListener('hidden.bs.modal', this.modalHiddenHandler);
+            this.modalKeydownHandler = (event) => {
+                if (!this.modalElement?.classList.contains('show')) return;
+                if (event.key === 'Escape' && this.activeModalData?.dismissible === false) {
+                    // Required narrative choices must not disappear through Escape;
+                    // stop Bootstrap's own keyboard handler on the same modal.
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    return;
+                }
+                if (event.key !== 'Tab') return;
+
+                const focusable = Array.from(this.modalElement.querySelectorAll(
+                    'a[href], area[href], input:not([disabled]), select:not([disabled]), ' +
+                    'textarea:not([disabled]), button:not([disabled]), iframe, object, embed, ' +
+                    '[contenteditable="true"], [tabindex]:not([tabindex="-1"])'
+                )).filter(element => {
+                    if (element.getAttribute('aria-hidden') === 'true') return false;
+                    const style = typeof getComputedStyle === 'function' ? getComputedStyle(element) : null;
+                    return element.tabIndex >= 0 && !element.matches(':disabled') &&
+                        element.getClientRects().length > 0 &&
+                        (!style || (style.visibility !== 'hidden' && style.display !== 'none'));
+                });
+
+                if (focusable.length === 0) {
+                    event.preventDefault();
+                    this.modalElement.focus();
+                    return;
+                }
+
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                const active = document.activeElement;
+                const focusOutside = !this.modalElement.contains(active);
+
+                if (event.shiftKey && (active === first || active === this.modalElement || focusOutside)) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && (active === last || active === this.modalElement || focusOutside)) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            };
+            this.modalElement.addEventListener('keydown', this.modalKeydownHandler);
+            this.modalBackdropHandler = (event) => {
+                if (event.target !== this.modalElement || this.activeModalData?.dismissible !== false) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            };
+            this.modalElement.addEventListener('click', this.modalBackdropHandler);
         }
         on('modal:show', (data) => {
             if (!this.modalElement && typeof document !== 'undefined') this.modalElement = document.getElementById('universal-modal');
             if (!this.modalElement) return;
-            if (this.modalElement.classList.contains('show') || this.modalIsHiding) {
+            if (this._modalBusy() || app.callInterface?.isCallActive) {
                 // Preserve every narrative event in arrival order. Replacing a
                 // single pending payload silently discarded earlier dialogue.
                 this.pendingModalData.push(data);
                 return;
+            }
+
+            // Remember the control that launched this modal sequence. Keep it
+            // until the final queued dialog closes, not between queued dialogs.
+            const activeElement = typeof document !== 'undefined' ? document.activeElement : null;
+            if (!this.modalReturnFocusElement && activeElement && activeElement !== document.body &&
+                !this.modalElement.contains(activeElement)) {
+                this.modalReturnFocusElement = activeElement;
             }
             this._showModal(data);
         });
@@ -117,6 +212,7 @@ class EventController {
         on('case:load', (id) => app.loadCase(id));
 
         on('case:started', (data) => {
+            this._clearIncomingCalls();
             app.progress.dialogueData = null;
             app.dialogueEngine?.reset();
 
@@ -175,6 +271,8 @@ class EventController {
                 if (relationships.changed) events.emit('npc:social_network_changed', { reason: 'relationship_event' });
             }
         });
+
+        on('options:open', () => app._showOptionsMenu());
 
         on('location:changed', (data) => {
             app.navigateTo('screen-case-active');
@@ -243,7 +341,10 @@ class EventController {
             app.evidenceChainSystem?.checkChains();
         });
 
-        on('case:ready_for_final', (r) => { const a = document.getElementById('final-answer-area'); if (a) r ? a.classList.remove('hidden') : a.classList.add('hidden'); });
+        on('case:ready_for_final', (ready) => {
+            if (typeof document === 'undefined') return;
+            document.getElementById('final-answer-area')?.classList[ready ? 'remove' : 'add']('hidden');
+        });
 
         on('deduction:attempted', () => {
             app.progressTracker?.addAttempt();
@@ -326,15 +427,18 @@ class EventController {
         // Возможные противоречия не раскрываются автоматически:
         // игрок должен найти их в журнале и подготовить предъявление.
         
-        on('npc:auto_trigger', (data) => {
-            events.emit('notification:show', { message: 'Входящий: ' + (getNPCById(data.npcId)?.name || 'Неизвестный'), type: 'system', duration: 4000 });
-            setTimeout(() => events.emit('npc:call', data.npcId), 1500);
-        });
+        on('npc:auto_trigger', (data) => this._enqueueIncomingCall(data));
 
         on('tts:speak', (d) => app.ttsEngine?.speak(d.text, { mood: d.mood || 'neutral' }));
         on('call:started', () => app.ttsEngine?.playDialTone());
         on('call:connected', () => app.ttsEngine?.playConnectSound());
-        on('call:ended', () => { app.ttsEngine?.stop(); app.ttsEngine?.playHangupSound(); });
+        on('call:ended', () => {
+            app.ttsEngine?.stop();
+            app.ttsEngine?.playHangupSound();
+            // The ending event is also emitted when a manual call is replaced.
+            // Wait for that synchronous replacement to finish before draining.
+            setTimeout(() => { if (this.bound) this._drainPresentations(); }, 0);
+        });
         on('minigame:start', (id) => app.minigameManager?.startGame(id));
         // MinigameBase emits reward events; bridge them into the same inventory
         // APIs used by scene interactions and dialogue rewards.
@@ -385,6 +489,8 @@ class EventController {
             app.progress.lastCompletedRunId = runId;
 
             if (app.caseManager) app.caseManager.caseState = 'solved';
+            this._clearIncomingCalls();
+            events.emit('case:ready_for_final', false);
             app.progress.activeCase = null;
             app.progress.activeRunId = null;
             app.progress.caseData = app.caseManager?.toJSON() || app.progress.caseData;
@@ -448,6 +554,8 @@ class EventController {
             // Finalize the run once. Otherwise reload exposes a dead Continue
             // action and repeated events can double-count failure penalties.
             if (app.caseManager) app.caseManager.caseState = 'failed';
+            this._clearIncomingCalls();
+            events.emit('case:ready_for_final', false);
             this._notifyPromiseChanges(app.npcMemoryService?.settlePromisesForCase(caseId, 'failed'));
             app.progress.activeCase = null;
             app.progress.caseData = app.caseManager?.toJSON?.() || app.progress.caseData;
@@ -462,7 +570,11 @@ class EventController {
             app.progress.completedRunIds = completedRuns;
             app.progress.lastCompletedRunId = runId;
             app.progress.activeRunId = null;
-            app.progressTracker?.caseFailed(caseData, runId);
+            const ending = app.alternateEndings?.determineEnding(
+                caseData, app.inventory, app.caseManager?.evidenceFound || 0,
+                { npcMemoryService: app.npcMemoryService, failed: true }
+            );
+            app.progressTracker?.caseFailed(caseData, runId, ending);
             app.reputationSystem?.caseFailed(caseData);
             app.progress.trackerData = app.progressTracker?.toJSON?.() || app.progress.trackerData;
             app.caseArchiveUI?.setProgress(app.progress);
@@ -473,10 +585,6 @@ class EventController {
             if (app._quickSave) app._quickSave();
             else app._saveProgress?.();
 
-            const ending = app.alternateEndings?.determineEnding(
-                caseData, app.inventory, app.caseManager?.evidenceFound || 0,
-                { npcMemoryService: app.npcMemoryService, failed: true }
-            );
             if (ending) {
                 events.emit('ending:determined', { caseId, runId, ending });
                 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -537,11 +645,59 @@ class EventController {
         }, 30000));
     }
 
+    _modalBusy() {
+        return this.modalIsShowing || this.modalIsHiding || this.modalElement?.classList.contains('show');
+    }
+
+    _enqueueIncomingCall({ npcId } = {}) {
+        const { app } = this;
+        const caseId = app.caseManager?.currentCase?.id;
+        if (!this.bound || !npcId || !caseId || app.caseManager.caseState !== 'active') return;
+        const runId = app.progress?.activeRunId;
+        if (this.pendingIncomingCalls.some(call => call.npcId === npcId && call.runId === runId)) return;
+        const call = { npcId, caseId, runId, ready: false, timer: null };
+        this.pendingIncomingCalls.push(call);
+        call.timer = setTimeout(() => {
+            call.timer = null;
+            call.ready = true;
+            if (this.bound) this._drainPresentations();
+        }, 1500);
+    }
+
+    _clearIncomingCalls() {
+        this.pendingIncomingCalls.forEach(call => { if (call.timer != null) clearTimeout(call.timer); });
+        this.pendingIncomingCalls = [];
+    }
+
+    _drainPresentations() {
+        const { app } = this;
+        if (this._modalBusy() || app.callInterface?.isCallActive) return false;
+        const nextModal = this.pendingModalData.shift();
+        if (nextModal) {
+            this._showModal(nextModal);
+            return true;
+        }
+        while (this.pendingIncomingCalls[0]?.ready) {
+            const call = this.pendingIncomingCalls.shift();
+            if (app.caseManager?.caseState !== 'active' || app.caseManager.currentCase?.id !== call.caseId ||
+                app.progress?.activeRunId !== call.runId) continue;
+            const npc = getNPCById(call.npcId);
+            if (!npc) continue;
+            this.events.emit('notification:show', { message: 'Входящий: ' + npc.name, type: 'system', duration: 4000 });
+            this.events.emit('npc:call', call.npcId);
+            if (app.callInterface?.isCallActive) return true;
+        }
+        return false;
+    }
+
     _showModal(data) {
         const body = document.getElementById('modal-body');
         const title = document.getElementById('modal-title');
         const footer = document.getElementById('modal-footer');
         if (!body || !title || !footer || !this.modalElement) return;
+        this.activeModalData = data;
+        const closeButton = this.modalElement.querySelector?.('.modal-header .btn-close');
+        if (closeButton) closeButton.hidden = data.dismissible === false;
         title.innerHTML = data.title || '';
         body.innerHTML = data.body || '';
         footer.innerHTML = data.footer || '';
@@ -570,16 +726,32 @@ class EventController {
     }
 
     dispose() {
+        this._clearIncomingCalls();
+        if (this.modalElement && this.modalShowHandler) {
+            this.modalElement.removeEventListener('show.bs.modal', this.modalShowHandler);
+        }
         if (this.modalElement && this.modalHideHandler) {
             this.modalElement.removeEventListener('hide.bs.modal', this.modalHideHandler);
         }
         if (this.modalElement && this.modalHiddenHandler) {
             this.modalElement.removeEventListener('hidden.bs.modal', this.modalHiddenHandler);
         }
+        if (this.modalElement && this.modalKeydownHandler) {
+            this.modalElement.removeEventListener('keydown', this.modalKeydownHandler);
+        }
+        if (this.modalElement && this.modalBackdropHandler) {
+            this.modalElement.removeEventListener('click', this.modalBackdropHandler);
+        }
+        this.modalShowHandler = null;
         this.modalHideHandler = null;
         this.modalHiddenHandler = null;
+        this.modalKeydownHandler = null;
+        this.modalBackdropHandler = null;
+        this.activeModalData = null;
+        this.modalIsShowing = false;
         this.modalIsHiding = false;
         this.pendingModalData = [];
+        this.modalReturnFocusElement = null;
         this.modalElement = null;
         if (this.pageHideHandler && typeof window !== 'undefined') {
             window.removeEventListener('pagehide', this.pageHideHandler);

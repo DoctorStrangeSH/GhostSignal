@@ -9,7 +9,8 @@ class BoardUI {
         this._draggedEvidence = null;
         this._selectedEvidenceId = null;
         this._chronologySelection = [];
-        this._expandedTools = new Set(['checklist', 'hypotheses']);
+        this._expandedTools = new Set(['hypotheses']);
+        this._leadRevealed = false;
         this._init();
     }
     
@@ -59,18 +60,47 @@ class BoardUI {
     
     render() {
         if (!this.container || !this.board) return;
-        if (this._selectedEvidenceId && !this.board.getAvailableEvidence(this.inventory?.evidence || []).includes(this._selectedEvidenceId)) {
+        if (this._leadCase !== this.board.caseId) {
+            this._leadCase = this.board.caseId;
+            this._leadRevealed = false;
+        }
+        const leadsEnabled = this.leadsEnabled();
+        if (!leadsEnabled) this._leadRevealed = false;
+        const checklist = leadsEnabled ? this._getInvestigationChecklist() : null;
+        if (this._selectionCase !== this.board.caseId || !this._knownEvidence().includes(this._selectedEvidenceId)) {
             this._selectedEvidenceId = null;
         }
         
         this.container.innerHTML = `
             <div class="board-header">
-                <span class="board-title">ДОСЬЕ / ДОСКА РАССЛЕДОВАНИЯ</span>
-                <button id="btn-board-reset" class="terminal-btn btn-sm">🔄 СБРОС</button>
+                <h3 class="board-title">Доска расследования</h3>
+                <div class="board-header-actions">
+                    <button id="btn-board-options" class="terminal-btn btn-sm" type="button">Настройки</button>
+                    <button id="btn-board-reset" class="terminal-btn btn-sm" type="button">Сбросить</button>
+                </div>
             </div>
 
             <div class="board-layout-status" aria-live="polite">${this._renderLayoutStatus()}</div>
             
+            ${this._renderNextLead(checklist)}
+            <section class="board-evidence-pool board-workbench" aria-labelledby="board-workbench-title">
+                <h4 id="board-workbench-title" tabindex="-1">Картотека улик</h4>
+                <p class="board-selection-help" id="board-selection-help" role="status" aria-live="polite"></p>
+                <div class="evidence-pool-items" id="evidence-pool">${this._renderEvidencePool()}</div>
+                <div id="board-selected-actions" hidden>
+                    <div class="board-quick-placement" id="board-quick-placement" hidden>
+                        <label for="board-quick-slot">Место на доске</label>
+                        <select id="board-quick-slot">
+                            <option value="">Выберите место</option>
+                            ${this.board.slots.map(slot => `<option value="${this._escapeHTML(slot.id)}">${this._escapeHTML(slot.label)}${slot.evidenceId ? ' (заменить улику)' : ''}</option>`).join('')}
+                        </select>
+                        <button type="button" class="terminal-btn" id="board-quick-place">Разместить</button>
+                    </div>
+                    ${this._renderQuickLink()}
+                    <button id="board-clear-selection" type="button" class="terminal-btn btn-sm">Снять выбор</button>
+                </div>
+            </section>
+
             <p class="board-mobile-scroll-hint">↔ Проведите по доске влево или вправо, чтобы увидеть все места для улик.</p>
             <div class="board-viewport" role="region" aria-label="Прокручиваемая доска расследования" tabindex="0">
                 <div class="board-canvas" id="board-canvas">
@@ -80,22 +110,8 @@ class BoardUI {
             </div>
             <p class="board-connection-hint"><span class="board-legend-line" aria-hidden="true"></span> Красная нить показывает соседство карточек, а не доказанную связь. Проверяйте версии по показаниям и фактам.</p>
             
-            <div class="board-evidence-pool">
-                <h4>Картотека / доступные улики</h4>
-                <p class="board-selection-help" id="board-selection-help" role="status" aria-live="polite">Выберите улику, затем нажмите на место на доске. Перетаскивание мышью тоже работает.</p>
-                <div class="evidence-pool-items" id="evidence-pool">${this._renderEvidencePool()}</div>
-                <div class="board-quick-placement" id="board-quick-placement" ${this._selectedEvidenceId ? '' : 'hidden'}>
-                    <label for="board-quick-slot">Место для выбранной улики</label>
-                    <select id="board-quick-slot">
-                        <option value="">Выберите место</option>
-                        ${this.board.slots.map(slot => `<option value="${this._escapeHTML(slot.id)}">${this._escapeHTML(slot.label)}${slot.evidenceId ? ' (заменить улику)' : ''}</option>`).join('')}
-                    </select>
-                    <button type="button" class="terminal-btn" id="board-quick-place">РАЗМЕСТИТЬ</button>
-                </div>
-            </div>
-
             <div class="board-tool-list" aria-label="Инструменты расследования">
-                ${this._renderTool('checklist', '📌 Следственные задачи', this._renderInvestigationChecklist())}
+                ${checklist ? this._renderTool('checklist', 'Следственные задачи', this._renderInvestigationChecklist(checklist)) : ''}
                 ${this._renderTool('hypotheses', '🧩 Гипотезы', this._renderHypotheses())}
                 ${this._renderTool('chronology', '🕰️ Хронология улик', this._renderChronology())}
                 ${this._renderTool('alibi', '📍 Проверка алиби', this._renderAlibiReconstruction())}
@@ -104,6 +120,7 @@ class BoardUI {
         `;
         
         this._bindEvents();
+        this._syncEvidenceSelection();
         setTimeout(() => this._drawConnections(), 100);
     }
 
@@ -122,9 +139,13 @@ class BoardUI {
         return `<span>Размещено улик: ${filled} из ${this.board.slots.length}</span><span>Соседних пар: ${linked}</span>`;
     }
 
-    _renderInvestigationChecklist() {
-        if (!this.locationManager?.activeCaseData?.id) return '<p class="hypothesis-help">Выберите расследование, чтобы увидеть рабочие задачи.</p>';
-        const checklist = this.board?.getInvestigationChecklist({
+    leadsEnabled() {
+        return typeof storage === 'undefined' || storage.get('investigation_leads', true) !== false;
+    }
+
+    _getInvestigationChecklist() {
+        if (!this.locationManager?.activeCaseData?.id) return null;
+        return this.board?.getInvestigationChecklist({
             visitedLocationIds: this._knownAlibiLocations().map(loc => loc.id),
             evidenceIds: [...(this.inventory?.evidence || []), ...(this.board?.evidenceOnBoard || [])],
             statements: this.memoryService?.getStatements?.() || [],
@@ -134,6 +155,41 @@ class BoardUI {
             loraVerificationOutcome: this.relationshipService?.getInvestigationOutcome?.('journalist', 'lora-checks-thomas-accusation') || null,
             loraVerificationDiscussed: this.memoryService?.hasVisitedNode?.('journalist', 'dialogue-journalist', 'lora_checked_accusation') || false
         });
+    }
+
+    _pickNextLead(checklist) {
+        if (!checklist) return '';
+        const known = (checklist.nextActions || []).filter(lead => lead.status !== 'checked');
+        const possible = known.find(lead => lead.status === 'available') || known.find(lead => lead.status === 'pending');
+        if (possible?.text) return possible.text;
+
+        // Only suggest a next action based on facts the player already has.
+        const generic = {
+            evidence: 'Осмотрите предметы в уже доступном месте. Предмет с отметкой «Улика» попадёт в картотеку.',
+            locations: 'Проверьте карту: если открыто место, где вы ещё не были, осмотрите его.',
+            witnesses: 'Откройте «Контакты» и сверяйте рассказы доступных свидетелей.',
+            hypothesis: 'Запишите рабочую версию и отметьте, какая из найденных улик её поддерживает.'
+        };
+        const pending = ['evidence', 'locations', 'witnesses', 'hypothesis']
+            .find(id => checklist.tasks?.some(task => task.id === id && !task.done));
+        return generic[pending] || '';
+    }
+
+    _renderNextLead(checklist) {
+        const text = this._pickNextLead(checklist);
+        if (this._lastLeadText !== text) {
+            this._lastLeadText = text;
+            this._leadRevealed = false;
+        }
+        if (!text) return '';
+        return `<details id="board-next-lead" class="board-next-lead" ${this._leadRevealed ? 'open' : ''}>
+            <summary><img class="terminal-icon" src="assets/icons/terminal/hint.png" alt=""> <span>Подсказать следующий шаг</span></summary>
+            <p>${this._escapeHTML(text)}</p>
+        </details>`;
+    }
+
+    _renderInvestigationChecklist(checklist = this._getInvestigationChecklist()) {
+        if (!this.locationManager?.activeCaseData?.id) return '<p class="hypothesis-help">Выберите расследование, чтобы увидеть рабочие задачи.</p>';
         if (!checklist) return '';
         const leads = Array.isArray(checklist.nextActions) ? checklist.nextActions : [];
         const activeLeads = leads.filter(lead => lead.status !== 'checked');
@@ -163,7 +219,7 @@ class BoardUI {
                      id="${this._escapeHTML(slot.id)}"
                      style="left: ${slot.x}%; top: ${slot.y}%;"
                      data-slot-id="${this._escapeHTML(slot.id)}" role="button" tabindex="0"
-                     aria-label="${this._escapeHTML(slot.label)}: ${this._escapeHTML(evidence?.name || 'свободно')}. ${evidence ? 'Разместить другую улику вместо текущей' : 'Разместить выбранную улику'}">
+                     aria-label="${this._escapeHTML(slot.label)}: ${this._escapeHTML(evidence?.name || 'свободно')}. ${evidence ? 'Выбрать улику или заменить её, если выбрана карточка из картотеки' : 'Разместить выбранную улику'}">
                     <div class="slot-label">${this._escapeHTML(slot.label)}</div>
                     <div class="slot-content">
                         ${evidence ? `
@@ -183,7 +239,9 @@ class BoardUI {
         if (!this.inventory || !this.board) return '';
         const available = this.board.getAvailableEvidence(this.inventory.evidence);
         const evidenceObjects = getObjectsByIds(available);
-        if (evidenceObjects.length === 0) return '<div class="pool-empty">Все улики на доске</div>';
+        if (evidenceObjects.length === 0) return this._knownEvidence().length
+            ? '<div class="pool-empty">Все найденные улики на доске.</div>'
+            : '<div class="pool-empty">Пока нет улик. Осмотрите предметы на месте происшествия.</div>';
         return evidenceObjects.map(ev => `
             <button type="button" class="evidence-pool-item ${this._selectedEvidenceId === ev.id ? 'is-selected' : ''}" draggable="true" data-evidence-id="${this._escapeHTML(ev.id)}" aria-pressed="${this._selectedEvidenceId === ev.id}">
                 <span class="pool-icon">${this._escapeHTML(ev.icon)}</span>
@@ -193,6 +251,10 @@ class BoardUI {
     }
     
     _bindEvents() {
+        this.container.querySelector('#btn-board-options')?.addEventListener('click', () => events.emit('options:open'));
+        this.container.querySelector('#board-next-lead')?.addEventListener('toggle', event => {
+            if (event.currentTarget.isConnected) this._leadRevealed = event.currentTarget.open;
+        });
         this.container.querySelectorAll('.board-tool').forEach(tool => tool.addEventListener('toggle', () => {
             if (!this._expandedTools) this._expandedTools = new Set(['hypotheses']);
             if (tool.open) this._expandedTools.add(tool.dataset.tool);
@@ -218,15 +280,33 @@ class BoardUI {
             this._placeSelectedEvidence(slotId);
         });
         
+        this.container.querySelector('#board-clear-selection')?.addEventListener('click', () => {
+            this._selectedEvidenceId = null;
+            this._syncEvidenceSelection();
+            this.container.querySelector('#board-workbench-title')?.focus();
+        });
+        this.container.querySelector('#board-create-version')?.addEventListener('click', () => {
+            const tool = this.container.querySelector('.board-tool[data-tool="hypotheses"]');
+            if (tool) tool.open = true;
+            this.container.querySelector('#hypothesis-new-text')?.focus();
+        });
+        this.container.querySelector('#board-quick-link')?.addEventListener('submit', event => {
+            event.preventDefault();
+            this._linkSelectedEvidence(
+                event.currentTarget.querySelector('#board-link-version')?.value,
+                event.currentTarget.querySelector('#board-link-stance')?.value
+            );
+        });
+
         // Слоты принимают улики
         this.container.querySelectorAll('.board-slot').forEach(slot => {
             slot.addEventListener('click', event => {
-                if (!event.target.closest?.('.slot-remove-btn')) this._placeSelectedEvidence(slot.dataset.slotId);
+                if (!event.target.closest?.('.slot-remove-btn')) this._activateSlot(slot.dataset.slotId);
             });
             slot.addEventListener('keydown', event => {
                 if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest?.('.slot-remove-btn')) {
                     event.preventDefault();
-                    this._placeSelectedEvidence(slot.dataset.slotId);
+                    this._activateSlot(slot.dataset.slotId);
                 }
             });
             slot.addEventListener('dragover', (e) => {
@@ -241,8 +321,9 @@ class BoardUI {
                 slot.classList.remove('drop-target');
                 const evidenceId = e.dataTransfer.getData('text/plain') || this._draggedEvidence;
                 const slotId = slot.dataset.slotId;
-                if (evidenceId && slotId && this.board) {
-                    this.board.placeEvidence(evidenceId, slotId);
+                if (this._draggedEvidence && evidenceId === this._draggedEvidence && this._availableEvidence().includes(evidenceId)) {
+                    this._draggedEvidence = null;
+                    this._placeEvidence(evidenceId, slotId);
                 }
             });
         });
@@ -261,7 +342,7 @@ class BoardUI {
         
         // Сброс доски
         this.container.querySelector('#btn-board-reset')?.addEventListener('click', () => {
-            if (this.board) this.board.reset();
+            if (this.board && confirm('Сбросить доску? Размещённые улики вернутся в картотеку.')) this.board.reset();
         });
 
         this._bindHypothesisEvents();
@@ -284,30 +365,112 @@ class BoardUI {
         return true;
     }
 
-    _selectEvidence(evidenceId) {
-        if (!this.board || !this.inventory) return;
-        const available = this.board.getAvailableEvidence(this.inventory.evidence);
-        if (!available.includes(evidenceId)) return;
-        this._selectedEvidenceId = this._selectedEvidenceId === evidenceId ? null : evidenceId;
+    _availableEvidence() {
+        return this.board?.getAvailableEvidence(this.inventory?.evidence || []) || [];
+    }
+
+    _knownEvidence() {
+        return [...new Set([...(this.inventory?.evidence || []), ...(this.board?.evidenceOnBoard || [])])];
+    }
+
+    _renderQuickLink() {
+        const versions = (this.board?.hypotheses || []).filter(version => version.status === 'open');
+        if (!versions.length) {
+            return '<p class="board-link-hint">Чтобы оценить улику, сначала сформулируйте свою версию.</p><button id="board-create-version" type="button" class="terminal-btn btn-sm">Написать версию</button>';
+        }
+        return `<form id="board-quick-link" class="board-link-form">
+            <label for="board-link-version">Связать с версией</label>
+            <select id="board-link-version" required>
+                <option value="">Выберите версию</option>
+                ${versions.map(version => `<option value="${this._escapeHTML(version.id)}">${this._escapeHTML(version.title)}</option>`).join('')}
+            </select>
+            <label for="board-link-stance">Что говорит улика?</label>
+            <select id="board-link-stance" required>
+                <option value="pending">Нужно проверить</option><option value="for">Поддерживает версию</option><option value="against">Противоречит версии</option>
+            </select>
+            <button type="submit" class="terminal-btn">Связать</button>
+            <small>Это ваша оценка, а не подтверждение игры.</small>
+        </form>`;
+    }
+
+    _syncEvidenceSelection(message = '') {
+        const id = this._selectedEvidenceId;
         this.container?.querySelectorAll('.evidence-pool-item').forEach(item => {
-            const selected = item.dataset.evidenceId === this._selectedEvidenceId;
+            const selected = id === item.dataset.evidenceId;
             item.classList.toggle('is-selected', selected);
             item.setAttribute('aria-pressed', String(selected));
         });
+        this.container?.querySelectorAll('.board-slot').forEach(slot => {
+            const state = this.board?.slots.find(entry => entry.id === slot.dataset.slotId);
+            slot.classList.toggle('is-chosen-clue', Boolean(id && state?.evidenceId === id));
+        });
         const help = this.container?.querySelector('#board-selection-help');
-        if (help) help.textContent = this._selectedEvidenceId
-            ? 'Улика выбрана. Укажите место ниже или нажмите на место на доске.'
-            : 'Выберите улику, затем нажмите на место на доске. Перетаскивание мышью тоже работает.';
-        const quickPlacement = this.container?.querySelector('#board-quick-placement');
-        if (quickPlacement) quickPlacement.hidden = !this._selectedEvidenceId;
+        const name = id ? getObjectById(id)?.name || id : '';
+        if (help) help.textContent = message || (name
+            ? `Выбрано: «${name}». ${this._availableEvidence().includes(id) ? 'Разместите её или свяжите с версией.' : 'Можно связать её с версией.'}`
+            : 'Выберите улику в картотеке или на доске. Размещение и оценка версии — разные действия.');
+        const actions = this.container?.querySelector('#board-selected-actions');
+        const placement = this.container?.querySelector('#board-quick-placement');
+        if (actions) actions.hidden = !id;
+        if (placement) placement.hidden = !id || !this._availableEvidence().includes(id);
+    }
+
+    _selectEvidence(evidenceId) {
+        if (!this._knownEvidence().includes(evidenceId)) return;
+        this._selectionCase = this.board?.caseId;
+        this._selectedEvidenceId = this._selectedEvidenceId === evidenceId ? null : evidenceId;
+        const slot = this.container?.querySelector('#board-quick-slot');
+        if (slot) slot.value = '';
+        this._syncEvidenceSelection();
+    }
+
+    _activateSlot(slotId) {
+        const slot = this.board?.slots.find(entry => entry.id === slotId);
+        if (!slot) return false;
+        if (this._availableEvidence().includes(this._selectedEvidenceId)) return this._placeSelectedEvidence(slotId);
+        if (slot.evidenceId) {
+            this._selectEvidence(slot.evidenceId);
+            if (this._selectedEvidenceId) this.container?.querySelector('#board-link-version, #board-create-version')?.focus();
+        } else {
+            this._syncEvidenceSelection('Сначала выберите улику в картотеке, затем нажмите на свободное место.');
+        }
+        return false;
+    }
+
+    _placeEvidence(evidenceId, slotId) {
+        const slot = this.board?.slots.find(entry => entry.id === slotId);
+        if (!slot || !this._availableEvidence().includes(evidenceId)) return false;
+        if (slot.evidenceId && !confirm('Заменить улику? Старая вернётся в картотеку.')) return false;
+        const name = getObjectById(evidenceId)?.name || evidenceId;
+        if (!this.board.placeEvidence(evidenceId, slotId)) return false;
+        this._selectEvidenceAfterPlacement(evidenceId, name);
+        return true;
+    }
+
+    _selectEvidenceAfterPlacement(id, name) {
+        this._selectionCase = this.board.caseId;
+        this._selectedEvidenceId = id;
+        this._syncEvidenceSelection(`«${name}» на доске. Теперь можно связать её с версией.`);
+        this.container?.querySelector('#board-link-version, #board-create-version')?.focus();
     }
 
     _placeSelectedEvidence(slotId) {
-        const evidenceId = this._selectedEvidenceId;
-        if (!evidenceId || !slotId || !this.board || !this.inventory) return false;
-        if (!this.board.getAvailableEvidence(this.inventory.evidence).includes(evidenceId)) return false;
-        this._selectedEvidenceId = null;
-        return this.board.placeEvidence(evidenceId, slotId);
+        return this._placeEvidence(this._selectedEvidenceId, slotId);
+    }
+
+    _linkSelectedEvidence(versionId, stance) {
+        const id = this._selectedEvidenceId;
+        if (!this._knownEvidence().includes(id)) return false;
+        const version = this.board?.hypotheses?.find(entry => entry.id === versionId && entry.status === 'open');
+        if (!version) return false;
+        const name = getObjectById(id)?.name || id;
+        if (!this.board.linkHypothesis(versionId, 'evidence', id, stance)) {
+            this._syncEvidenceSelection('Эта улика уже связана с версией. Оценку можно изменить в разделе «Гипотезы»: уберите старую связь и добавьте новую.');
+            return false;
+        }
+        this._syncEvidenceSelection(`«${name}» связана с версией «${version.title}».`);
+        this.container?.querySelector('#board-link-version')?.focus();
+        return true;
     }
 
     _escapeHTML(value) {
@@ -810,7 +973,12 @@ class BoardUI {
         }));
         this.container.querySelector('#hypothesis-create-form')?.addEventListener('submit', e => {
             e.preventDefault();
-            this.board?.addHypothesis(this.container.querySelector('#hypothesis-new-text')?.value);
+            const id = this.board?.addHypothesis(this.container.querySelector('#hypothesis-new-text')?.value);
+            const version = this.container.querySelector('#board-link-version');
+            if (id && this._selectedEvidenceId && version) {
+                version.value = id;
+                this.container.querySelector('#board-link-stance')?.focus();
+            }
         });
         this.container.querySelectorAll('.hypothesis-link-form').forEach(form => form.addEventListener('submit', e => {
             e.preventDefault();
@@ -848,22 +1016,44 @@ class BoardUI {
         const review = this.board.reviewHypothesisSources(hypothesis.id, statements);
         const rumors = [...new Set(review.sources.flatMap(source => source.linkedRumorIds))];
         const inquiries = (this.board.sourceInquiries || []).filter(i => i.hypothesisId === hypothesis.id);
-        const options = [
-            ...statements.filter(s => s.status !== 'superseded').map(s => ({ key: 'statement:' + s.id, label: 'Показание: ' + (s.sourceName || s.npcId) + ' — ' + (s.summary || s.value) })),
-            ...evidenceIds.map(id => ({ key: 'evidence:' + id, label: 'Улика: ' + (getObjectById(id)?.name || id) }))
-        ].map(o => `<option value="${this._escapeHTML(o.key)}">${this._escapeHTML(o.label)}</option>`).join('');
+        const renderInquiryOptions = inquiry => {
+            const originNpcIds = new Set(review.sources
+                .filter(source => source.status === 'active' &&
+                    source.linkedRumorIds.includes(inquiry.rumorId))
+                .map(source => source.npcId).filter(Boolean));
+            const alreadyUsedWitnessIds = new Set(inquiry.leads
+                .filter(lead => lead.kind === 'statement')
+                .map(lead => lead.npcId).filter(Boolean));
+            return [
+                ...statements.filter(statement => statement.status !== 'superseded' &&
+                    statement.directObservation === true &&
+                    !statement.referencesRumorIds?.includes(inquiry.rumorId) &&
+                    !originNpcIds.has(statement.npcId) &&
+                    !alreadyUsedWitnessIds.has(statement.npcId))
+                    .map(statement => ({
+                        key: 'statement:' + statement.id,
+                        label: 'Личное наблюдение: ' + (statement.sourceName || statement.npcId) + ' — ' + (statement.summary || statement.value)
+                    })),
+                ...evidenceIds.map(id => ({ key: 'evidence:' + id, label: 'Улика: ' + (getObjectById(id)?.name || id) }))
+            ].map(option => `<option value="${this._escapeHTML(option.key)}">${this._escapeHTML(option.label)}</option>`).join('');
+        };
         if (!rumors.length && !inquiries.length) return '';
         return `<div class="hypothesis-source-review"><strong>РАССЛЕДОВАНИЕ ЦЕПОЧКИ СЛУХА</strong>
-            <p>Найдите свидетеля, сопоставьте сведения с уликами и запишите собственный вывод. Записи не доказывают правдивость слуха.</p>
+            <p>Найдите независимый источник, сопоставьте сведения с уликами и запишите собственный вывод. Показания того же свидетеля не считаются независимым подтверждением. Даже личное наблюдение требует проверки.</p>
             ${hypothesis.status === 'open' ? rumors.filter(r => !inquiries.some(i => i.rumorId === r)).map(r =>
                 `<button type="button" class="terminal-btn btn-sm inquiry-start" data-hypothesis="${this._escapeHTML(hypothesis.id)}" data-rumor="${this._escapeHTML(r)}">ПРОВЕРИТЬ СЛУХ ${this._escapeHTML(r)}</button>`).join('') : ''}
             ${inquiries.map(i => `<section class="testimony-entry">
                 <strong>${this._escapeHTML(i.rumorId)} · ${i.status === 'closed' ? 'ВЫВОД ЗАПИСАН' : 'ПРОВЕРЯЕТСЯ'}</strong>
-                <ul>${i.leads.map(l => `<li>${l.kind === 'statement' ? 'Показание' : 'Улика'} ${this._escapeHTML(l.sourceId)}: ${this._escapeHTML(l.note)}</li>`).join('') || '<li>Пока нет проверенных связей.</li>'}</ul>
+                <ul>${i.leads.map(l => {
+                    const origin = l.kind === 'statement'
+                        ? `${this._escapeHTML(l.sourceName || l.npcId || l.sourceId)} · ${l.directObservation === true ? 'личное наблюдение' : 'непроверенное сообщение'}`
+                        : this._escapeHTML(l.sourceId);
+                    return `<li>${l.kind === 'statement' ? 'Свидетель' : 'Улика'} ${origin}: ${this._escapeHTML(l.note)}</li>`;
+                }).join('') || '<li>Пока нет проверенных связей.</li>'}</ul>
                 ${i.conclusion ? `<p>Вывод детектива: ${this._escapeHTML(i.conclusion)}</p>` : ''}
                 ${i.status === 'open' && hypothesis.status === 'open' ? `
                     <form class="hypothesis-form inquiry-lead-form" data-id="${this._escapeHTML(i.id)}">
-                        <select class="terminal-input" required><option value="">Выберите найденный источник</option>${options}</select>
+                        <select class="terminal-input" required><option value="">Выберите независимый источник</option>${renderInquiryOptions(i)}</select>
                         <input class="terminal-input" maxlength="500" required placeholder="Что именно вы выяснили?">
                         <button class="terminal-btn btn-sm" type="submit">ЗАПИСАТЬ СВЯЗЬ</button>
                     </form>

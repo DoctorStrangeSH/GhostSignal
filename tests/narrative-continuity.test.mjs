@@ -138,3 +138,62 @@ test("Case 001 accusation requires reachable physical and independent evidence",
     assert.equal(objects.victim_diary.interactions.examine.givesInsight, "victim_knew_danger");
     assert.ok(caseData.proofRequirements.anyInsights.includes("victim_knew_danger"));
 });
+
+test("the authored bartender-sergeant relationship carries trust from case 001 into case 002 and survives save/load", () => {
+    const context = vm.createContext({ console, Date });
+    for (const sourcePath of [
+        "assets/js/npc/npcMemoryService.js",
+        "assets/js/npc/npcRelationshipService.js",
+        "assets/data/cases/case-001/index.js",
+        "assets/data/cases/case-002/index.js"
+    ]) {
+        vm.runInContext(readFileSync(resolve(root, sourcePath), "utf8"), context, { filename: sourcePath });
+    }
+
+    const setup = vm.runInContext(`(() => {
+        const memory = new NPCMemoryService(null, "case-001");
+        const relationships = new NPCRelationshipService(
+            null, memory, null, { day: 1, hour: 8, minute: 0 }
+        );
+        relationships.setCase(CASE_001);
+        const firstCaseBond = CASE_001.npcRelationships.bonds.find(bond => bond.id === "bartender-sergeant");
+        const secondCaseBond = CASE_002.npcRelationships.bonds.find(bond => bond.id === "bartender-sergeant");
+        if (!firstCaseBond || !secondCaseBond) throw new Error("shared authored bond is missing");
+        const changed = relationships.recordInteraction("bartender", "sergeant", "support", {
+            relationshipId: firstCaseBond.id,
+            trustDelta: 12,
+            reciprocalTrustDelta: -3
+        });
+        return { memory, relationships, changed, firstCaseBond, secondCaseBond };
+    })()`, context);
+
+    assert.equal(setup.changed.changed, true);
+    assert.equal(setup.firstCaseBond.id, setup.secondCaseBond.id);
+    assert.equal(setup.memory.getRelationshipTrust("bartender", "sergeant"), 67);
+    assert.equal(setup.memory.getRelationshipTrust("sergeant", "bartender"), 52);
+
+    setup.memory.setCase("case-002");
+    setup.relationships.setCase(vm.runInContext("CASE_002", context));
+    assert.equal(setup.memory.getRelationshipTrust("bartender", "sergeant"), 67);
+    assert.equal(setup.memory.getRelationshipTrust("sergeant", "bartender"), 52);
+
+    const snapshot = {
+        memory: setup.memory.toJSON(),
+        relationships: setup.relationships.toJSON()
+    };
+    context.snapshot = snapshot;
+    const restored = vm.runInContext(`(() => {
+        const memory = NPCMemoryService.fromJSON(snapshot.memory, "case-002");
+        const relationships = NPCRelationshipService.fromJSON(
+            snapshot.relationships, memory, null, { day: 1, hour: 8, minute: 0 }
+        );
+        relationships.setCase(CASE_002);
+        return { memory, relationships };
+    })()`, context);
+
+    assert.equal(restored.memory.getRelationshipTrust("bartender", "sergeant"), 67);
+    assert.equal(restored.memory.getRelationshipTrust("sergeant", "bartender"), 52);
+    assert.equal(restored.relationships.toJSON().worldTrusts.bartender.sergeant, 67);
+    assert.equal(restored.relationships.toJSON().worldTrusts.sergeant.bartender, 52);
+});
+

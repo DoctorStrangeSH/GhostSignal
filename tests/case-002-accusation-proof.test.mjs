@@ -7,10 +7,15 @@ import vm from 'node:vm';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-function createHarness(items = [], insights = []) {
+function createHarness(items = [], insights = [], promises = []) {
     const emitted = [];
     const feedback = { classList: { remove() {} }, innerHTML: '' };
     const submit = { disabled: false };
+    const classes = new Set(['hidden']);
+    const finalize = { disabled: false, onclick: null, classList: {
+        add: value => classes.add(value), remove: value => classes.delete(value), contains: value => classes.has(value)
+    }};
+    const choices = { 'ded-suspect': 'business_rival', 'ded-motive': 'revenge', 'ded-weapon': 'poison' };
     const publicButton = { disabled: false, onClick: null, addEventListener(name, handler) { if (name === 'click') this.onClick = handler; }, click() { this.onClick?.({ currentTarget: this }); } };
     const context = vm.createContext({
         console,
@@ -22,7 +27,9 @@ function createHarness(items = [], insights = []) {
             getElementById(id) {
                 return id === 'deduction-feedback' ? feedback :
                     id === 'btn-deduction-submit' ? submit :
-                    id === 'btn-deduction-public' ? publicButton : null;
+                    id === 'btn-deduction-public' ? publicButton :
+                    id === 'btn-deduction-finalize' ? finalize :
+                    Object.hasOwn(choices, id) ? { value: choices[id] } : null;
             }
         },
         setTimeout(callback) { callback(); }
@@ -43,7 +50,7 @@ function createHarness(items = [], insights = []) {
         '({ first: CASE_001, second: CASE_002, screen: DeductionScreen, manager: CaseManager })',
         context
     );
-    return { first, second, inventory, emitted, feedback, submit, publicButton, screen: new screen(inventory), manager };
+    return { first, second, inventory, emitted, feedback, submit, publicButton, finalize, choices, screen: new screen(inventory, { memory: { getPromises: id => id === 'waiter' ? promises : [] } }), manager };
 }
 
 test('correct suspect, motive and weapon without corroboration do not close case two', () => {
@@ -64,13 +71,19 @@ test('correct suspect, motive and weapon without corroboration do not close case
     assert.equal(h.emitted.some(event => event.name === 'case:solved'), false);
 });
 
-test('independent corroboration can come from alternative routes; the correct case two verdict solves', () => {
+test('independent corroboration allows a separate confirm action and never auto-closes a private deduction', () => {
     for (const insight of ['hard_evidence_kane', 'full_confession_kane']) {
         const h = createHarness(['prescription_copy', 'bar_photo'], [insight]);
         const verdict = h.screen._checkDeduction(h.second, 'business_rival', 'revenge', 'poison');
         assert.equal(verdict.proof.sufficient, true);
-        h.screen._showDeductionResult(verdict, { hide() {} }, h.second);
+        let hidden = 0;
+        h.screen._showDeductionResult(verdict, { hide() { hidden++; } }, h.second);
+        assert.equal(h.emitted.some(event => event.name === 'case:solved'), false);
+        assert.equal(hidden, 0);
+        h.finalize.onclick();
+        h.finalize.onclick();
         assert.equal(h.emitted.filter(event => event.name === 'case:solved').length, 1);
+        assert.equal(hidden, 1);
     }
 });
 
@@ -200,4 +213,21 @@ test('closed investigations reject stale final-answer submissions without emitti
         assert.equal(manager.caseState, closedState);
         assert.equal(h.emitted.some(event => event.name === 'case:solved'), false);
     }
+});
+
+test('the closing warning only includes current promises the ending would actually break', () => {
+    const h = createHarness(['prescription_copy', 'bar_photo'], ['hard_evidence_kane'], [
+        { caseId: 'case-001', status: 'pending' },
+        { caseId: 'case-002', status: 'fulfilled' },
+        { caseId: 'case-002', status: 'pending', fulfillment: { type: 'case_solved', caseId: 'case-002' } },
+        { caseId: 'case-002', status: 'pending', text: 'DETAIL NOT FOR THIS SCREEN' }
+    ]);
+    const result = h.screen._checkDeduction(h.second, 'business_rival', 'revenge', 'poison');
+    h.screen._showDeductionResult(result, { hide() {} }, h.second);
+    assert.match(h.feedback.innerHTML, /Незавершённые обещания: 1/);
+    assert.doesNotMatch(h.feedback.innerHTML, /DETAIL NOT FOR THIS SCREEN/);
+    h.choices['ded-weapon'] = 'wrong';
+    h.finalize.onclick();
+    assert.equal(h.emitted.some(event => event.name === 'case:solved'), false);
+    assert.equal(h.finalize.classList.contains('hidden'), true);
 });
