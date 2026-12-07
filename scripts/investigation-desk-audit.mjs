@@ -94,13 +94,50 @@ try {
             await page.locator('#universal-modal.show #modal-title').getByText(/Журнал регистрации/).waitFor();
             await page.waitForFunction(() => window.app.inventory.hasItem('guest_book'));
             await dismissNarrative(page);
+            // The collected clue can move from place to board to a working version without a drag.
+            await boardTab.click();
+            const clueCard = page.locator('.evidence-pool-item[data-evidence-id=guest_book]');
+            await clueCard.focus();
+            await page.keyboard.press('Enter');
+            assert.equal(await clueCard.getAttribute('aria-pressed'), 'true');
+            await page.locator('#board-quick-slot').selectOption('slot-1');
+            await page.locator('#board-quick-place').click();
+            await page.locator('#slot-1.slot-filled').getByText(/Журнал регистрации/).waitFor();
+            assert.equal(await clueCard.count(), 0, name + ' clue stayed available after placement');
+            assert.equal(await page.locator('#board-quick-placement').isVisible(), false);
+            await page.locator('#board-create-version').click();
+            const title = 'Запись в журнале могли изменить';
+            await page.locator('#hypothesis-new-text').fill(title);
+            await page.locator('#hypothesis-create-form button').click();
+            const version = page.locator('#board-link-version');
+            assert.ok(await version.inputValue(), name + ' newly created version was not selected');
+            await page.locator('#board-link-stance').selectOption('against');
+            await page.locator('#board-quick-link [type=submit]').click();
+            const linkStatus = page.locator('#board-selection-help');
+            await linkStatus.getByText(/связана с версией/).waitFor();
+            const link = page.locator('.hypothesis-entry').filter({ hasText: title }).getByText(/Противоречит/).first();
+            await link.waitFor();
+            await assertFits();
+            await page.screenshot({path:join(output,`${name}-clue-link.png`)});
+            if (width === 390 || width === 1920) {
+                await page.keyboard.press('Control+s');
+                await page.reload({ waitUntil: 'domcontentloaded' });
+                await page.locator('#loading-screen').waitFor({ state: 'detached' });
+                await page.locator('#btn-continue').click();
+                await page.waitForFunction(() => window.app?.boardUI?.board?.hypotheses?.some(h =>
+                    h.links.some(link => link.sourceId === 'guest_book' && link.stance === 'against')));
+                await boardTab.click();
+                await page.locator('#slot-1.slot-filled').getByText(/Журнал регистрации/).waitFor();
+                await link.waitFor();
+            }
+            if (narrow) await sceneTab.click();
             // Exercise the ready state without changing the saved investigation or its evidence.
             await page.evaluate(() => events.emit('case:ready_for_final', true));
             const verdict = await page.locator('#btn-final-answer').boundingBox();
             const sceneBounds = await scene.boundingBox();
             assert.ok(verdict && sceneBounds && verdict.y + verdict.height <= height && sceneBounds.y + sceneBounds.height <= verdict.y + 1, name + ' accusation action overlays the scene');
             assert.deepEqual(errors, [], name + ' browser errors');
-            console.log(name, 'scene, keyboard, board, notes, map travel, clue collection and accusation row PASS');
+            console.log(name, 'scene, keyboard, board, notes, map travel, clue placement, version link and accusation row PASS');
         } finally { await context.close(); }
     }
 } finally { await browser.close(); }

@@ -29,7 +29,7 @@ const boardUI = readFileSync(new URL('../assets/js/ui/boardUI.js', import.meta.u
 test('touch evidence placement uses accessible tap selection without hijacking scrolling', () => {
     assert.match(boardUI, /role="status" aria-live="polite"/);
     assert.match(boardUI, /this\._selectEvidence\(item\.dataset\.evidenceId\)/);
-    assert.match(boardUI, /this\._placeSelectedEvidence\(slot\.dataset\.slotId\)/);
+    assert.match(boardUI, /this\._activateSlot\(slot\.dataset\.slotId\)/);
     assert.doesNotMatch(boardUI, /addEventListener\('touchmove'/);
     assert.match(css, /\.board-slot \{ touch-action: pan-y; \}/);
 });

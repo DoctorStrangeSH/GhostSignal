@@ -901,7 +901,7 @@ test('inquiry jump opens the hypothesis and moves keyboard focus without navigat
 });
 
 test('board UI supports select-and-place without dragging and rejects unavailable evidence', () => {
-    const context = vm.createContext({ document: { getElementById: () => null }, events: { on() {} } });
+    const context = vm.createContext({ document: { getElementById: () => null }, events: { on() {} }, getObjectById: id => ({ name: id }) });
     vm.runInContext(readFileSync(resolve('assets/js/ui/boardUI.js'), 'utf8'), context);
     const ui = vm.runInContext('Object.create(BoardUI.prototype)', context);
     const states = [];
@@ -913,25 +913,36 @@ test('board UI supports select-and-place without dragging and rejects unavailabl
         querySelector: selector => selector === '#board-selection-help' ? help : selector === '#board-quick-placement' ? quickPlacement : null };
     ui.inventory = { evidence: ['letter'] };
     let placed = null;
-    ui.board = { getAvailableEvidence: ids => ids, placeEvidence(evidence, slot) { placed = [evidence, slot]; return true; } };
+    ui.board = {
+        slots: [{ id: 'slot-1', evidenceId: null }],
+        evidenceOnBoard: [],
+        getAvailableEvidence: ids => ids.filter(id => !ui.board.evidenceOnBoard.includes(id)),
+        placeEvidence(evidence, slot) {
+            placed = [evidence, slot];
+            this.slots[0].evidenceId = evidence;
+            this.evidenceOnBoard.push(evidence);
+            return true;
+        }
+    };
     ui._selectEvidence('missing');
     assert.equal(ui._selectedEvidenceId, undefined);
     ui._selectEvidence('letter');
     assert.equal(ui._selectedEvidenceId, 'letter');
-    assert.match(help.textContent, /Улика выбрана/);
+    assert.match(help.textContent, /Выбрано: «letter»/);
     assert.equal(quickPlacement.hidden, false);
     ui._selectEvidence('letter');
     assert.equal(quickPlacement.hidden, true);
     ui._selectEvidence('letter');
     assert.equal(ui._placeSelectedEvidence('slot-1'), true);
     assert.deepEqual(placed, ['letter', 'slot-1']);
-    assert.equal(ui._selectedEvidenceId, null);
+    assert.equal(ui._selectedEvidenceId, 'letter');
+    assert.equal(quickPlacement.hidden, true);
     assert.equal(ui._placeSelectedEvidence('slot-2'), false);
     assert.ok(states.some(([key, value]) => key === 'aria-pressed' && value === 'true'));
 });
 
 test('board quick placement offers labeled slots without inserting raw slot metadata', () => {
-    const context = vm.createContext({ document: { getElementById: () => null }, events: { on() {} } });
+    const context = vm.createContext({ document: { getElementById: () => null }, events: { on() {} }, getObjectById: id => ({ name: id }) });
     vm.runInContext(readFileSync(resolve('assets/js/ui/boardUI.js'), 'utf8'), context);
     const ui = vm.runInContext('Object.create(BoardUI.prototype)', context);
     const listeners = new Map();
@@ -1106,4 +1117,26 @@ test('Lora autonomous verification appears only after the detective learns the r
     board.setCase('case-001');
     assert.equal(board.getInvestigationChecklist({ loraReportKnown: true,
         loraVerificationOutcome: 'no_independent_evidence' }).nextActions.length, 0);
+});
+
+test('quick linking adds an acquired clue to an open hypothesis without placing or duplicating it', () => {
+    const context = vm.createContext({ document: { getElementById: () => null }, events: { on() {}, emit() {} },
+        getObjectById: id => ({ name: id }) });
+    for (const file of ['assets/js/systems/board.js', 'assets/js/ui/boardUI.js']) {
+        vm.runInContext(readFileSync(resolve(file), 'utf8'), context);
+    }
+    const ui = vm.runInContext('Object.create(BoardUI.prototype)', context);
+    ui.board = vm.runInContext('new InvestigationBoard()', context);
+    ui.inventory = { evidence: ['guest_book'] };
+    const idea = ui.board.addHypothesis('Запись появилась позже');
+    const before = JSON.stringify(ui.board.slots);
+    ui._selectedEvidenceId = 'unknown';
+    assert.equal(ui._linkSelectedEvidence(idea, 'for'), false);
+    ui._selectedEvidenceId = 'guest_book';
+    assert.equal(ui._linkSelectedEvidence(idea, 'pending'), true);
+    assert.equal(ui._linkSelectedEvidence(idea, 'for'), false);
+    assert.equal(JSON.stringify(ui.board.slots), before);
+    assert.deepEqual(JSON.parse(JSON.stringify(ui.board.toJSON().hypotheses[0].links)),
+        [{ kind: 'evidence', sourceId: 'guest_book', stance: 'pending' }]);
+    assert.deepEqual(ui.inventory.evidence, ['guest_book']);
 });

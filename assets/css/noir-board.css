@@ -147,3 +147,20 @@
 @media (prefers-reduced-motion: reduce) {
     .board-canvas .board-slot { transition: none; }
 }
+
+/* The two uses of a clue are visible together, above the corkboard. */
+.board-header .board-title { margin: 0; font-size: clamp(1.05rem, 3vw, 1.48rem); line-height: 1.2; letter-spacing: 0; }
+.board-workbench { margin: .55rem 0 .75rem; border: 1px solid #bda77f58; border-radius: .5rem; padding: .72rem; background: #101e22; }
+.board-workbench h4 { margin: 0; color: #e7d2ab; font: 600 1.03rem/1.25 var(--font-serif); }
+.board-workbench .board-selection-help { color: #e1e9de; font-size: .79rem; }
+.board-workbench [hidden] { display: none !important; }
+.board-workbench .evidence-pool-item { min-height: 44px; }
+.board-workbench .pool-name { overflow-wrap: anywhere; }
+#board-selected-actions { display: grid; gap: .55rem; margin-top: .55rem; }
+.board-link-form { display: grid; min-width: 0; gap: .34rem; padding: .55rem; background: #203334; border-inline-start: 2px solid #83b9aa; border-radius: .25rem; }
+.board-link-form > label { color: #dce8df; font-size: .76rem; }
+.board-link-form > select { min-width: 0; max-width: 100%; min-height: 44px; padding: .26rem .46rem; color: #f2e7ce; background: #101e22; border: 1px solid #bda77f7a; border-radius: .29rem; }
+.board-link-form .terminal-btn { min-height: 44px; justify-self: start; }
+.board-link-form small, .board-link-hint { color: #c1ccc1; font-size: .7rem; margin: 0; }
+#board-clear-selection, #board-create-version { justify-self: start; min-height: 40px; }
+.board-canvas .board-slot.is-chosen-clue { border-color: #9de5dd; box-shadow: inset 0 0 0 2px #315751, 0 2px 9px #0006; }
