@@ -55,23 +55,6 @@
         font-size: 12px;
     }
 
-    .map-wrapper {
-        aspect-ratio: 3/4;
-    }
-
-    .map-marker .marker-label {
-        font-size: 7px;
-    }
-
-    .marker-pin {
-        width: 38px;
-        height: 38px;
-    }
-
-    .marker-icon {
-        font-size: 18px;
-    }
-
     .scene-placeholder-wrapper {
         padding: 16px;
     }

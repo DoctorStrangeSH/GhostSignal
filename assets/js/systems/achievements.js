@@ -20,51 +20,51 @@ class AchievementSystem {
     _defineAchievements() {
         this.achievements = [
             {
-                id: 'first_case', name: 'Первое дело', description: 'Раскройте первое дело',
+                id: 'first_case', name: 'Первое дело', description: 'Успешно завершите своё первое расследование.',
                 icon: '🔍', rarity: 'common', criteria: { type: 'solved_cases', count: 1 }
             },
             {
-                id: 'three_cases', name: 'Опытный сыщик', description: 'Раскройте три разных дела',
+                id: 'three_cases', name: 'Опытный сыщик', description: 'Раскройте три разных дела. В версии 1.0 доступны два.',
                 icon: '⭐', rarity: 'rare', criteria: { type: 'solved_cases', count: 3 }
             },
             {
-                id: 'no_hints', name: 'Без подсказок', description: 'Раскройте дело, не воспользовавшись подсказками',
+                id: 'no_hints', name: 'Без подсказок', description: 'Раскройте дело, ни разу не попросив подсказку.',
                 icon: '🧠', rarity: 'rare', criteria: { type: 'no_hints' }
             },
             {
-                id: 'perfect_case', name: 'Идеальное расследование', description: 'Раскройте дело с первой попытки ответа',
+                id: 'perfect_case', name: 'С первого ответа', description: 'Верно назовите виновного с первой попытки.',
                 icon: '🎯', rarity: 'epic', criteria: { type: 'first_attempt' }
             },
             {
-                id: 'first_ending', name: 'Последняя страница', description: 'Получите свою первую концовку',
+                id: 'first_ending', name: 'Последняя страница', description: 'Дойдите до первого финала. Подойдёт любая концовка.',
                 icon: '📖', rarity: 'common', criteria: { type: 'ending' }
             },
             {
-                id: 'all_evidence', name: 'Коллекционер улик', description: 'Соберите все улики одного расследования',
+                id: 'all_evidence', name: 'Коллекционер улик', description: 'Соберите все улики в одном деле.',
                 icon: '📦', rarity: 'common', criteria: { type: 'all_case_evidence' }
             },
             {
-                id: 'night_owl', name: 'Полуночник', description: 'Проведите расследование глубокой ночью',
+                id: 'night_owl', name: 'Полуночник', description: 'Продолжайте расследование с полуночи до пяти утра по игровым часам.',
                 icon: '🦉', rarity: 'common', criteria: { type: 'night_time', startHour: 0, endHour: 5 }
             },
             {
-                id: 'social_detective', name: 'Душа компании', description: 'Поговорите с каждым участником расследования',
+                id: 'social_detective', name: 'Допрос без пробелов', description: 'Завершите разговор с каждым участником одного дела.',
                 icon: '💬', rarity: 'uncommon', criteria: { type: 'all_case_npcs_interviewed' }
             },
             {
-                id: 'speedy', name: 'Быстрый детектив', description: 'Раскройте дело менее чем за 30 игровых минут',
+                id: 'speedy', name: 'Быстрый детектив', description: 'Раскройте дело меньше чем за 30 минут по игровым часам.',
                 icon: '⚡', rarity: 'epic', criteria: { type: 'under_game_minutes', minutes: 30 }
             },
             {
-                id: 'board_master', name: 'Мастер доски', description: 'Заполните все слоты на доске расследования',
+                id: 'board_master', name: 'Мастер доски', description: 'Заполните все ячейки на доске улик.',
                 icon: '📋', rarity: 'uncommon', criteria: { type: 'board_full' }
             },
             {
-                id: 'two_endings', name: 'Две стороны правды', description: 'Откройте две разные концовки',
+                id: 'two_endings', name: 'Две стороны правды', description: 'Откройте две разные концовки расследований.',
                 icon: '⚖️', rarity: 'epic', criteria: { type: 'unique_endings', count: 2 }
             },
             {
-                id: 'legend', name: 'Легенда участка', description: 'Достигните репутации 90',
+                id: 'legend', name: 'Легенда участка', description: 'Доведите репутацию детектива до 90.',
                 icon: '👑', rarity: 'legendary', criteria: { type: 'reputation', value: 90 }
             }
         ];
@@ -314,7 +314,7 @@ class AchievementSystem {
         this.records[achievement.id] = record;
         this._syncProgress();
         this.events?.emit('notification:show', {
-            message: `🏆 Достижение: ${achievement.icon} ${achievement.name} — ${achievement.description}`,
+            message: `Достижение получено: ${achievement.name}`,
             type: 'success',
             duration: 5000
         });

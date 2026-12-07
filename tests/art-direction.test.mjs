@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../assets/css/art-direction.css', import.meta.url), 'utf8');
-const icon = readFileSync(new URL('../assets/icons/ghost-signal.svg', import.meta.url), 'utf8');
+const terminalMenus = readFileSync(new URL('../assets/css/terminal-menus.css', import.meta.url), 'utf8');
 const alley = readFileSync(new URL('../assets/art/locations/noir-alley.svg', import.meta.url), 'utf8');
 const hotel = readFileSync(new URL('../assets/art/locations/grand-hotel.svg', import.meta.url), 'utf8');
 const room = readFileSync(new URL('../assets/art/locations/room-304.svg', import.meta.url), 'utf8');
@@ -68,7 +68,8 @@ test('new evidence and testimony discrepancies receive distinct unobtrusive anno
     assert.match(notificationUI, /npc:contradiction_detected/);
     assert.match(notificationUI, /setAttribute\('aria-live', 'polite'\)/);
     assert.match(notificationUI, /content\.textContent = String\(message \?\? ''\)/);
-    assert.match(notificationUI, /pointer-events: none/);
+    assert.match(terminalMenus, /#notifications-container\s*\{[^}]*pointer-events: none/);
+    assert.match(terminalMenus, /body\.modal-open #notifications-container\s*\{\s*visibility: hidden/);
     assert.match(css, /\.notification--discovery/);
 });
 
@@ -95,10 +96,10 @@ test('interview transcripts distinguish testimony, questions and verified contra
 });
 
 test('Midnight Archive design assets are linked after existing component styles', () => {
-    assert.match(html, /href="assets\/icons\/ghost-signal\.svg"/);
+    assert.match(html, /type="image\/png" href="assets\/art\/brand\/signal-mark\.png"/);
     assert.match(html, /href="assets\/css\/art-direction\.css"/);
     assert.ok(html.indexOf('assets/css/responsive.css') < html.indexOf('assets/css/art-direction.css'));
-    assert.match(icon, /<svg\b/);
+    assert.ok(html.indexOf('assets/css/art-direction.css') < html.indexOf('assets/css/terminal-menus.css'));
 });
 
 test('the new main menu preserves existing game actions and accessible copy', () => {

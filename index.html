@@ -12,7 +12,7 @@
     <meta name="description" content="Ghost Signal — нуарный детективный терминал.">
     <title>Ghost Signal | Детективный терминал</title>
 
-    <link rel="icon" type="image/svg+xml" href="assets/icons/ghost-signal.svg">
+    <link rel="icon" type="image/png" href="assets/art/brand/signal-mark.png">
 
     <!-- Bootstrap 5 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -61,6 +61,7 @@
     <link rel="stylesheet" href="assets/css/noir-dossiers.css">
     <link rel="stylesheet" href="assets/css/noir-evidence-inspection.css">
     <link rel="stylesheet" href="assets/css/noir-photo-study.css">
+    <link rel="stylesheet" href="assets/css/terminal-menus.css">
 </head>
 
 <body>
@@ -85,12 +86,12 @@
             </div>
             <div class="header-right">
                 <span class="weather-display" id="weather-display">
-                    <span id="weather-icon">☀️</span>
+                    <span id="weather-icon" aria-hidden="true">☀️</span>
                     <span id="weather-name">Ясно</span>
                 </span>
                 <span class="header-divider">│</span>
                 <span class="time-display" id="game-clock">
-                    <span class="time-icon">☀️</span>
+                    <span class="time-icon" aria-hidden="true"></span>
                     <span id="game-time">08:00</span>
                 </span>
                 <span class="header-divider">│</span>
@@ -105,26 +106,25 @@
             <section id="screen-main-menu" class="screen active">
                 <div class="menu-container">
                     <div class="menu-identity">
-                        <span class="menu-eyebrow">АРХИВ НЕРАСКРЫТЫХ ДЕЛ · ДОСТУП ПОДТВЕРЖДЁН</span>
-                        <div class="menu-emblem" aria-hidden="true"><img src="assets/art/brand/ghost-signal-emblem.png" alt="" width="170" height="170"></div>
+                        <span class="menu-eyebrow">ПОЛИЦЕЙСКИЙ АРХИВ · НОЧНАЯ СМЕНА</span>
+                        <div class="menu-emblem" aria-hidden="true"><img src="assets/art/brand/signal-mark.png" alt="" width="192" height="192"></div>
                         <h1>GHOST <em>SIGNAL</em></h1>
                         <p class="menu-tagline">У каждой тайны есть свидетель.<br>Не каждому свидетелю можно верить.</p>
                     </div>
 
                     <div class="menu-info">
-                        <p class="typewriter-text">Доступ разрешён. Добро пожаловать, детектив.</p>
-                        <p class="typewriter-text delay-1">В системе <span id="total-cases">2</span> активных дел.</p>
-                        <p class="typewriter-text delay-2">Раскрыто дел: <span id="solved-cases">0</span></p>
-                        <p class="typewriter-text delay-3">Текущий ранг: <span id="detective-rank">СТАЖЁР</span></p>
+                        <p>Доступно <strong id="total-cases">2</strong></p>
+                        <p>Раскрыто <strong id="solved-cases">0</strong></p>
+                        <p>Звание <strong id="detective-rank">СТАЖЁР</strong></p>
                     </div>
 
-                    <nav class="menu-actions">
-                        <button id="btn-open-cases" class="terminal-btn">ОТКРЫТЬ ДЕЛА <span aria-hidden="true">↗</span></button>
-                        <button id="btn-continue" class="terminal-btn hidden">ПРОДОЛЖИТЬ <span aria-hidden="true">→</span></button>
-                        <button id="btn-stats" class="terminal-btn">СТАТИСТИКА <span aria-hidden="true">↗</span></button>
-                        <button id="btn-case-archive" class="terminal-btn">АРХИВ РАССЛЕДОВАНИЙ <span aria-hidden="true">↗</span></button>
-                        <button id="btn-achievements" class="terminal-btn">ДОСТИЖЕНИЯ <span aria-hidden="true">🏆</span></button>
-                        <button id="btn-options" class="terminal-btn">НАСТРОЙКИ <span aria-hidden="true">⚙</span></button>
+                    <nav class="menu-actions" aria-label="Главное меню">
+                        <button id="btn-open-cases" class="terminal-btn"><img class="terminal-icon " src="assets/icons/terminal/cases.png" width="64" height="64" alt="" aria-hidden="true"><span>ОТКРЫТЬ ДЕЛА</span></button>
+                        <button id="btn-continue" class="terminal-btn hidden"><img class="terminal-icon " src="assets/icons/terminal/resume.png" width="64" height="64" alt="" aria-hidden="true"><span>ПРОДОЛЖИТЬ</span></button>
+                        <button id="btn-stats" class="terminal-btn"><img class="terminal-icon " src="assets/icons/terminal/stats.png" width="64" height="64" alt="" aria-hidden="true"><span>СТАТИСТИКА</span></button>
+                        <button id="btn-case-archive" class="terminal-btn"><img class="terminal-icon " src="assets/icons/terminal/archive.png" width="64" height="64" alt="" aria-hidden="true"><span>АРХИВ РАССЛЕДОВАНИЙ</span></button>
+                        <button id="btn-achievements" class="terminal-btn"><img class="terminal-icon " src="assets/icons/terminal/medal.png" width="64" height="64" alt="" aria-hidden="true"><span>ДОСТИЖЕНИЯ</span></button>
+                        <button id="btn-options" class="terminal-btn"><img class="terminal-icon " src="assets/icons/terminal/settings.png" width="64" height="64" alt="" aria-hidden="true"><span>НАСТРОЙКИ</span></button>
                     </nav>
 
                     <div class="menu-footer">
@@ -137,7 +137,7 @@
             <!-- Экран: Список дел -->
             <section id="screen-cases" class="screen">
                 <div class="screen-header">
-                    <h2>📁 ДЕЛА</h2>
+                    <h2 class="terminal-icon-heading"><img class="terminal-icon " src="assets/icons/terminal/cases.png" width="64" height="64" alt="" aria-hidden="true"> ДЕЛА</h2>
                     <button class="terminal-btn btn-back" data-screen="screen-main-menu">← НАЗАД</button>
                 </div>
                 <div id="cases-list" class="cases-grid"></div>
@@ -158,9 +158,9 @@
                     <div class="case-main">
                         <div class="case-toolbar">
                             <button class="terminal-btn btn-back" data-screen="screen-cases">← ДЕЛА</button>
-                            <button id="btn-map" class="terminal-btn"><span class="toolbar-icon" aria-hidden="true">🗺️</span><span class="toolbar-label">КАРТА</span></button>
-                            <button id="btn-wait" class="terminal-btn"><span class="toolbar-icon" aria-hidden="true">⏳</span><span class="toolbar-label">ЖДАТЬ</span></button>
-                            <button id="btn-hint" class="terminal-btn"><span class="toolbar-icon" aria-hidden="true">💡</span><span class="toolbar-label">ПОДСКАЗКА</span></button>
+                            <button id="btn-map" class="terminal-btn"><img class="terminal-icon toolbar-icon" src="assets/icons/terminal/map.png" width="64" height="64" alt="" aria-hidden="true"><span class="toolbar-label">КАРТА</span></button>
+                            <button id="btn-wait" class="terminal-btn"><img class="terminal-icon toolbar-icon" src="assets/icons/terminal/clock.png" width="64" height="64" alt="" aria-hidden="true"><span class="toolbar-label">ЖДАТЬ</span></button>
+                            <button id="btn-hint" class="terminal-btn"><img class="terminal-icon toolbar-icon" src="assets/icons/terminal/hint.png" width="64" height="64" alt="" aria-hidden="true"><span class="toolbar-label">ПОДСКАЗКА</span></button>
                             <button id="btn-abandon-case" class="terminal-btn btn-abandon-case" type="button">ЗАКРЫТЬ БЕЗ РЕЗУЛЬТАТА</button>
                         </div>
                         <div id="scene-container" class="scene-container"></div>
@@ -168,10 +168,10 @@
 
                     <div class="case-sidebar">
                         <div class="sidebar-tabs">
-                            <button class="sidebar-tab active" data-tab="tab-inventory">🎒 УЛИКИ</button>
-                            <button class="sidebar-tab" data-tab="tab-npcs">👥 КОНТАКТЫ</button>
-                            <button class="sidebar-tab" data-tab="tab-board">📋 ДОСКА</button>
-                            <button class="sidebar-tab" data-tab="tab-notes">📝 ЗАМЕТКИ</button>
+                            <button class="sidebar-tab active" data-tab="tab-inventory"><img class="terminal-icon " src="assets/icons/terminal/cases.png" width="64" height="64" alt="" aria-hidden="true"> УЛИКИ</button>
+                            <button class="sidebar-tab" data-tab="tab-npcs"><img class="terminal-icon " src="assets/icons/terminal/contacts.png" width="64" height="64" alt="" aria-hidden="true"> КОНТАКТЫ</button>
+                            <button class="sidebar-tab" data-tab="tab-board"><img class="terminal-icon " src="assets/icons/terminal/board.png" width="64" height="64" alt="" aria-hidden="true"> ДОСКА</button>
+                            <button class="sidebar-tab" data-tab="tab-notes"><img class="terminal-icon " src="assets/icons/terminal/notes.png" width="64" height="64" alt="" aria-hidden="true"> ЗАМЕТКИ</button>
                         </div>
                         <div class="sidebar-content">
                             <div id="tab-inventory" class="tab-panel active">
@@ -190,14 +190,14 @@
                     </div>
                 </div>
                 <div id="final-answer-area" class="final-answer-area hidden">
-                    <button id="btn-final-answer" class="terminal-btn btn-final">🔍 ОБВИНИТЬ</button>
+                    <button id="btn-final-answer" class="terminal-btn btn-final"><img class="terminal-icon " src="assets/icons/terminal/search.png" width="64" height="64" alt="" aria-hidden="true"> ОБВИНИТЬ</button>
                 </div>
             </section>
 
             <!-- Экран: Карта -->
             <section id="screen-map" class="screen">
                 <div class="screen-header">
-                    <h2>🗺️ КАРТА ГОРОДА</h2>
+                    <h2 class="terminal-icon-heading"><img class="terminal-icon " src="assets/icons/terminal/map.png" width="64" height="64" alt="" aria-hidden="true"> КАРТА ГОРОДА</h2>
                     <button class="terminal-btn btn-back" data-screen="screen-case-active">← НАЗАД</button>
                 </div>
                 <div id="map-container" class="map-container"></div>

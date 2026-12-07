@@ -1,78 +1,108 @@
-/* ============ ДОСТИЖЕНИЯ ============ */
-
+/* Award insignia and dossier cards shared by the archive and Settings. */
 .achievements-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 10px;
-    padding: 4px 0;
-    max-height: 400px;
-    overflow-y: auto;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 8px;
+    min-width: 0;
+    margin-top: 12px;
 }
-
-.achievement-card {
-    display: flex;
-    align-items: center;
+.achievements-summary-title {
+    color: #eadbbc;
+    margin: 0;
+}
+.achievement-entry {
+    --award-accent: #bb9c67;
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 14px;
-    padding: 14px 16px;
-    background: var(--bg-tertiary);
-    border: 1px solid rgba(212, 160, 23, 0.1);
-    border-radius: 12px;
-    transition: all 0.3s ease;
+    align-items: start;
+    min-width: 0;
+    padding: 14px;
+    color: #e6deca;
+    border: 1px solid #53605a;
+    border-radius: 7px;
+    background:
+        linear-gradient(104deg, #1a2c2d 0%, #142222 47%, #141e20 100%);
 }
-
-.achievement-card.unlocked {
-    border-color: var(--accent-amber);
-    background: rgba(212, 160, 23, 0.04);
+.achievement-entry.is-unlocked {
+    border-color: #9c8050;
+    background: linear-gradient(104deg, #302a1d, #202827 44%, #152122 100%);
 }
-
-.achievement-card.locked {
-    opacity: 0.4;
-    filter: grayscale(0.6);
+.achievement-entry.is-unlocked::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 0;
+    width: 2px;
+    background: #d3b479;
 }
-
-.achievement-icon {
-    font-size: 36px;
-    width: 50px;
-    text-align: center;
+.achievement-entry.is-secret {
+    border-color: #554f65;
+    background: linear-gradient(104deg, #242530, #1b222a 50%, #151e23);
 }
-
-.achievement-info {
-    flex: 1;
+.achievement-entry-icon {
+    display: grid;
+    place-items: center;
+    width: 61px;
+    aspect-ratio: 1;
+    align-self: start;
 }
-
-.achievement-name {
-    font-size: 14px;
-    color: var(--text-bright);
-    font-weight: bold;
-    margin-bottom: 3px;
+.achievement-badge {
+    display: block;
+    height: auto;
+    width: 100%;
+    max-width: 96px;
+    aspect-ratio: 1;
+    object-fit: contain;
+    user-select: none;
 }
-
-.achievement-desc {
-    font-size: 11px;
-    color: var(--text-dim);
+.achievement-entry.is-locked:not(.is-secret) .achievement-badge {
+    filter: saturate(.62);
 }
-
+.achievement-entry-content { min-width: 0; overflow-wrap: anywhere; }
+.achievement-entry-topline {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 8px;
+    margin-bottom: 5px;
+}
+.achievement-entry-category,
+.achievement-entry-date {
+    color: #b7b3a5;
+    font: 600 .68rem/1.35 system-ui, sans-serif;
+    letter-spacing: .045em;
+}
+.achievement-entry h3 {
+    color: #f0e2c4;
+    font: 700 1.07rem/1.2 Georgia, serif;
+    margin: 0 0 5px;
+}
+.achievement-entry p {
+    color: #d0ccbd;
+    font: .84rem/1.48 system-ui, sans-serif;
+    margin: 0 0 9px;
+}
+.achievement-entry.is-unlocked .achievement-entry-date { color: #dfc58e; }
 .achievement-rarity {
-    font-size: 9px;
-    padding: 3px 10px;
-    border-radius: 12px;
-    text-transform: uppercase;
-    font-weight: bold;
-    letter-spacing: 1px;
+    border: 1px solid currentColor;
+    border-radius: 3px;
+    padding: 2px 6px;
+    color: var(--award-accent);
+    background-color: #121b1c;
+    font: 600 .65rem/1.2 system-ui, sans-serif;
 }
-
-.rarity-common { background: rgba(240, 192, 64, 0.08); color: var(--accent-amber-dim); border: 1px solid rgba(240, 192, 64, 0.2); }
-.rarity-uncommon { background: rgba(58, 96, 144, 0.08); color: var(--accent-blue-light); border: 1px solid rgba(58, 96, 144, 0.2); }
-.rarity-rare { background: rgba(170, 102, 255, 0.08); color: #aa66ff; border: 1px solid rgba(170, 102, 255, 0.2); }
-.rarity-epic { background: rgba(255, 136, 0, 0.08); color: #ff8800; border: 1px solid rgba(255, 136, 0, 0.2); }
-.rarity-legendary { background: rgba(255, 215, 0, 0.08); color: #ffd700; border: 1px solid rgba(255, 215, 0, 0.2); }
-
-.achievement-card.just-unlocked {
-    animation: achievement-pop 0.6s ease-out;
-}
-
-@keyframes achievement-pop {
-    0% { transform: scale(1); }
-    30% { transform: scale(1.08); box-shadow: 0 0 20px rgba(240, 192, 64, 0.3); }
-    100% { transform: scale(1); }
+.rarity-common { --award-accent: #c8b38f; }
+.rarity-uncommon { --award-accent: #a1cdc4; }
+.rarity-rare { --award-accent: #acc9df; }
+.rarity-epic { --award-accent: #cbb8ea; }
+.rarity-legendary { --award-accent: #e4c78c; }
+.rarity-secret { --award-accent: #c1b2d8; }
+@media (max-width: 576px) {
+    .achievement-entry { gap: 10px; padding: 11px; }
+    .achievement-entry-icon { width: 48px; }
+    .achievement-entry h3 { font-size: 1rem; }
 }

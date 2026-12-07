@@ -56,7 +56,7 @@ class CallInterface {
                         <span class="call-time" id="call-duration">00:00</span>
                     </div>
                     <div class="call-avatar" id="call-avatar">
-                        <span class="call-avatar-icon">📞</span>
+                        <span class="call-avatar-icon" aria-hidden="true"></span>
                     </div>
                     <div class="call-name" id="call-name"></div>
                     <div class="call-role" id="call-role"></div>
@@ -66,7 +66,7 @@ class CallInterface {
                         <div class="dialogue-evidence-tools" id="dialogue-evidence-tools" aria-label="Проверка показаний"></div>
                     </div>
                     <div class="call-controls">
-                        <button id="btn-hangup" class="call-btn hangup-btn">🔴 СБРОСИТЬ</button>
+                        <button id="btn-hangup" class="call-btn hangup-btn">Завершить разговор</button>
                     </div>
                 </div>
                 <div class="call-wave-animation">
@@ -93,18 +93,24 @@ class CallInterface {
         document.getElementById('call-status').textContent = 'ВЫЗОВ...';
         document.getElementById('call-status').classList.remove('connected');
         const avatar = document.getElementById('call-avatar').querySelector('.call-avatar-icon');
-        avatar.replaceChildren();
+        const showInitials = () => {
+            const initials = document.createElement('span');
+            initials.className = 'npc-avatar-initials';
+            initials.textContent = String(npc.name || '').trim().split(/\s+/)
+                .slice(0, 2).map(part => [...part][0]).join('').toUpperCase() || '—';
+            avatar.replaceChildren(initials);
+        };
         if (npc.portrait) {
             const image = document.createElement('img');
-            image.src = npc.portrait;
             image.alt = '';
             image.decoding = 'async';
             image.addEventListener('error', () => {
-                avatar.textContent = npc.icon || '📞';
+                if (avatar.contains(image)) showInitials();
             }, { once: true });
-            avatar.appendChild(image);
+            avatar.replaceChildren(image);
+            image.src = npc.portrait;
         } else {
-            avatar.textContent = npc.icon || '📞';
+            showInitials();
         }
         document.getElementById('call-name').textContent = npc.name;
         document.getElementById('call-role').textContent = npc.role;

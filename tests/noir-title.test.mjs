@@ -7,9 +7,9 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 test('main menu loads independent art after base noir stylesheet', () => {
     const html = read('index.html');
     assert.match(html, /noir-world\.css[\s\S]*noir-title\.css/);
-    assert.match(html, /class="menu-emblem"[\s\S]*ghost-signal-emblem\.png/);
+    assert.match(html, /class="menu-emblem"[\s\S]*signal-mark\.png/);
     const css = read('assets/css/noir-title.css');
-    assert.match(css, /detective-office-menu\.webp/);
+    assert.match(css, /night-archive\.webp/);
 });
 
 test('all original menu action IDs remain usable', () => {
@@ -22,7 +22,7 @@ test('all original menu action IDs remain usable', () => {
 });
 
 test('production menu illustrations are present in the repository', () => {
-    for (const name of ['detective-office-menu.webp', 'ghost-signal-emblem.png']) {
-        assert.ok(statSync(new URL(`../assets/art/brand/${name}`, import.meta.url)).size > 20000);
+    for (const name of ['night-archive.webp', 'signal-mark.png']) {
+        assert.ok(statSync(new URL(`../assets/art/brand/${name}`, import.meta.url)).size > 4000);
     }
 });

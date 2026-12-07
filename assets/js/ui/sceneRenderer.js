@@ -24,11 +24,13 @@ class SceneRenderer {
             return;
         }
 
+        const newScene = this.currentScene !== location;
         this.currentScene = location;
 
         // Очищаем и рендерим
         this.container.innerHTML = '';
         this._renderPlaceholder(location);
+        if (newScene) this.container.scrollTop = 0;
 
         // Анимация появления
         this.container.style.opacity = '0';
@@ -141,16 +143,36 @@ class SceneRenderer {
         if (npcsHere.length > 0) {
             const sec = document.createElement('div');
             sec.className = 'scene-section';
-            sec.innerHTML = '<h3 class="scene-section-title">👥 Присутствуют</h3><div class="scene-npc-chips"></div>';
+            sec.innerHTML = '<h3 class="scene-section-title">Кого можно встретить</h3><div class="scene-npc-chips"></div>';
             const list = sec.querySelector('.scene-npc-chips');
             npcsHere.forEach(npc => {
-                const chip = document.createElement('div');
+                const chip = document.createElement('button');
+                chip.type = 'button';
                 chip.className = 'scene-npc-chip';
-                chip.innerHTML = `
-                    <span class="npc-chip-icon">${npc.icon}</span>
-                    <span class="npc-chip-name">${npc.name}</span>
-                    <span class="npc-chip-role">${npc.role}</span>
-                `;
+                const portrait = document.createElement('span');
+                portrait.className = 'npc-chip-icon';
+                portrait.setAttribute('aria-hidden', 'true');
+                const showInitials = () => {
+                    portrait.textContent = String(npc.name || '').trim().split(/\s+/)
+                        .slice(0, 2).map(part => [...part][0]).join('').toUpperCase() || '—';
+                };
+                if (npc.portrait) {
+                    const image = document.createElement('img');
+                    image.alt = '';
+                    image.decoding = 'async';
+                    image.addEventListener('error', showInitials, { once: true });
+                    portrait.appendChild(image);
+                    image.src = npc.portrait;
+                } else {
+                    showInitials();
+                }
+                const name = document.createElement('span');
+                name.className = 'npc-chip-name';
+                name.textContent = npc.name || 'Неизвестно';
+                const role = document.createElement('span');
+                role.className = 'npc-chip-role';
+                role.textContent = npc.role || '';
+                chip.append(portrait, name, role);
                 chip.addEventListener('click', () => {
                     if (npc.availableForChat) events.emit('npc:chat', npc.id);
                     else events.emit('npc:call', npc.id);

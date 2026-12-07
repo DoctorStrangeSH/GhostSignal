@@ -36,8 +36,8 @@ class NPCListUI {
         if (!this.npcManager) {
             this.container.innerHTML = `
                 <div class="npcs-empty">
-                    <span class="empty-icon">👥</span>
-                    <p>Загрузите дело чтобы увидеть контакты</p>
+                    <span class="npc-empty-stamp" aria-hidden="true">ДОСЬЕ</span>
+                    <p>Откройте дело, чтобы увидеть контакты.</p>
                 </div>
             `;
             return;
@@ -48,8 +48,8 @@ class NPCListUI {
         if (!npcs || npcs.length === 0) {
             this.container.innerHTML = `
                 <div class="npcs-empty">
-                    <span class="empty-icon">👥</span>
-                    <p>Нет доступных контактов</p>
+                    <span class="npc-empty-stamp" aria-hidden="true">ДОСЬЕ</span>
+                    <p>В этом деле пока нет контактов.</p>
                 </div>
             `;
             return;
@@ -173,54 +173,56 @@ class NPCListUI {
 
     _createNPCCard(npc) {
         const initiative = npc.dialogueId && this.dialogueEngine?.getPendingInitiative(npc.dialogueId);
-        const statusIcons = {
-            'at_work': '💼',
-            'at_home': '🏠',
-            'sleeping': '😴',
-            'unavailable': '🚫',
-            'awake': '✅'
+        const statusLabels = {
+            at_work: ['status-work', 'На работе'],
+            at_home: ['status-home', 'Дома'],
+            sleeping: ['status-sleep', 'Сейчас спит'],
+            unavailable: ['status-offline', 'Нет на связи'],
+            awake: ['status-open', 'На связи'],
+            temporary_leave: ['status-home', 'Временный отпуск'],
+            extended_leave: ['status-home', 'Отпуск продлён'],
+            not_found: ['status-offline', 'Местоположение неизвестно']
         };
-        
-        const statusColors = {
-            'at_work': 'status-work',
-            'at_home': 'status-home',
-            'sleeping': 'status-sleep',
-            'unavailable': 'status-offline'
+        const moodLabels = {
+            nervous: 'Нервозность', friendly: 'Доброжелательность', anxious: 'Тревога',
+            professional: 'Деловой тон', suspicious: 'Подозрительность', angry: 'Гнев',
+            sad: 'Печаль', crying: 'Слёзы', scared: 'Испуг', cold: 'Холодность',
+            arrogant: 'Высокомерие', defensive: 'Защита', hopeful: 'Надежда',
+            broken: 'Подавленность', sharp: 'Проницательность', confident: 'Уверенность',
+            cautious: 'Осторожность', wary: 'Настороженность', guarded: 'Закрытость',
+            ambitious: 'Целеустремлённость', cynical: 'Цинизм'
         };
-        
-        const moodEmojis = {
-            'nervous': '😰', 'friendly': '😊', 'anxious': '😟',
-            'professional': '😐', 'suspicious': '🤨', 'angry': '😠',
-            'sad': '😢', 'crying': '😭', 'scared': '😱',
-            'cold': '😒', 'arrogant': '😏', 'defensive': '😤',
-            'hopeful': '🥹', 'broken': '💔', 'sharp': '🧐',
-            'confident': '😎'
-        };
-        
+        const [statusClass, statusLabel] = statusLabels[npc.reason] ||
+            (npc.available ? ['status-open', 'На связи'] : ['status-offline', 'Нет на связи']);
+        const mood = moodLabels[npc.mood];
+        const initials = this._escapeHTML(String(npc.name || '').trim().split(/\s+/)
+            .slice(0, 2).map(part => [...part][0]).join('').toUpperCase() || '—');
+        const avatar = npc.portrait
+            ? `<img src="${this._escapeHTML(npc.portrait)}" alt="" loading="lazy" decoding="async" data-fallback-initials="${initials}">`
+            : `<span class="npc-avatar-initials">${initials}</span>`;
+
         return `
             <div class="npc-card ${npc.available ? '' : 'npc-unavailable'}">
                 <div class="npc-header">
-                    <span class="npc-avatar">${npc.portrait ? `<img src="${this._escapeHTML(npc.portrait)}" alt="" loading="lazy" decoding="async" data-fallback-icon="${this._escapeHTML(npc.icon || '👤')}">` : (npc.icon || '👤')}</span>
+                    <span class="npc-avatar" aria-hidden="true">${avatar}</span>
                     <div class="npc-info">
-                        <span class="npc-name">${npc.name || 'Неизвестно'}</span>
-                        <span class="npc-role">${npc.role || ''}</span>
+                        <span class="npc-name">${this._escapeHTML(npc.name || 'Неизвестно')}</span>
+                        <span class="npc-role">${this._escapeHTML(npc.role || '')}</span>
+                        ${mood ? `<span class="npc-mood"><span class="npc-mood-label">Настрой</span> ${mood}</span>` : ''}
                     </div>
-                    <span class="npc-mood" title="${npc.mood || 'neutral'}">${moodEmojis[npc.mood] || '😐'}</span>
                 </div>
                 
-                <div class="npc-status ${statusColors[npc.reason] || ''}">
-                    ${statusIcons[npc.reason] || '❓'} ${npc.message || 'Статус неизвестен'}
-                </div>
-                ${initiative ? `<div class="npc-initiative" role="status">✉ ${this._escapeHTML(initiative.label)}</div>` : ''}
+                <div class="npc-status ${statusClass}">${statusLabel}</div>
+                ${initiative ? `<div class="npc-initiative" role="status">${this._escapeHTML(initiative.label)}</div>` : ''}
                 
-                ${npc.description ? `<div class="npc-description">${npc.description}</div>` : ''}
+                ${npc.description ? `<div class="npc-description">${this._escapeHTML(npc.description)}</div>` : ''}
                 
                 <div class="npc-actions">
-                    ${npc.canCall ? `<button class="terminal-btn npc-call-btn" data-npc-id="${npc.id}">📞 ЗВОНОК</button>` : ''}
-                    ${npc.canChat ? `<button class="terminal-btn npc-chat-btn" data-npc-id="${npc.id}">💬 ЧАТ</button>` : ''}
-                    ${npc.location ? `<button class="terminal-btn npc-visit-btn" data-location="${npc.location}">📍 НАВЕСТИТЬ</button>` : ''}
-                    ${npc.available ? `<button class="terminal-btn npc-talk-btn" data-npc-id="${npc.id}">💬 ГОВОРИТЬ</button>` : ''}
-                    ${!npc.available ? `<button class="terminal-btn npc-wait-btn" disabled>⏳ НЕДОСТУПЕН</button>` : ''}
+                    ${npc.canCall ? `<button class="terminal-btn npc-call-btn" data-npc-id="${npc.id}">Звонок</button>` : ''}
+                    ${npc.canChat ? `<button class="terminal-btn npc-chat-btn" data-npc-id="${npc.id}">Чат</button>` : ''}
+                    ${npc.location ? `<button class="terminal-btn npc-visit-btn" data-location="${npc.location}">Навестить</button>` : ''}
+                    ${npc.available ? `<button class="terminal-btn npc-talk-btn" data-npc-id="${npc.id}">Поговорить</button>` : ''}
+                    ${!npc.available ? `<button class="terminal-btn npc-wait-btn" disabled>Нет на связи</button>` : ''}
                 </div>
                 
                 ${npc.memory ? `
@@ -239,7 +241,7 @@ class NPCListUI {
                             ` : ''}
                         ` : ''}
                         ${npc.memory.liesExposed?.length ? `
-                            <div class="npc-lies-exposed">⚠ Раскрыто ложных показаний: ${npc.memory.liesExposed.length}</div>
+                            <div class="npc-lies-exposed">Выявлено ложных показаний: ${npc.memory.liesExposed.length}</div>
                         ` : ''}
                         ${npc.memory.accusations?.length ? `
                             <div class="npc-accusations">
@@ -279,7 +281,7 @@ class NPCListUI {
                     </div>
                 ` : ''}
                 ${npc.insightsGiven && npc.insightsGiven.length > 0 ? `
-                    <div class="npc-insights">💡 Поделился информацией: ${npc.insightsGiven.length}</div>
+                    <div class="npc-insights">Передано сведений: ${npc.insightsGiven.length}</div>
                 ` : ''}
             </div>
         `;
@@ -289,9 +291,15 @@ class NPCListUI {
         if (!this.container) return;
 
         this.container.querySelectorAll('.npc-avatar img').forEach(image => {
-            image.addEventListener('error', () => {
-                image.parentElement.textContent = image.dataset.fallbackIcon || '👤';
-            }, { once: true });
+            const showInitials = () => {
+                if (!image.parentElement) return;
+                const initials = document.createElement('span');
+                initials.className = 'npc-avatar-initials';
+                initials.textContent = image.dataset.fallbackInitials || '—';
+                image.replaceWith(initials);
+            };
+            image.addEventListener('error', showInitials, { once: true });
+            if (image.complete && !image.naturalWidth) showInitials();
         });
         
         this.container.querySelectorAll('.npc-call-btn').forEach(btn => {

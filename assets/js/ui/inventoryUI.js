@@ -1,3 +1,11 @@
+function inventoryGlyph(item) {
+    const description = String(item?.icon ?? '') + String(item?.name ?? '').toLowerCase();
+    if (/лупа|🔎|🔍/.test(description)) return 'search';
+    if (/📸|📷|фото|снимок|негатив/.test(description)) return 'system';
+    if (/📋|📄|📰|📚|✉|письмо|записка|отчёт|протокол/.test(description)) return 'notes';
+    return item?.isEvidence ? 'discovery' : 'archive';
+}
+
 class InventoryUI {
     constructor(containerId) {
         this.container = document.getElementById(containerId);
@@ -20,13 +28,13 @@ class InventoryUI {
         // Создаём базовую структуру
         this.container.innerHTML = `
             <div class="inventory-header">
-                <span class="inv-title">🎒 ИНВЕНТАРЬ</span>
+                <span class="inv-title"><img class="terminal-icon" src="assets/icons/terminal/cases.png" alt=""> ИНВЕНТАРЬ</span>
                 <span class="inv-weight" id="inv-weight">0/${this.inventory?.maxWeight || 20}</span>
             </div>
             <div class="inventory-grid" id="inventory-grid"></div>
             <div class="inventory-footer">
-                <span class="inv-hint">🖱️ Клик — осмотреть</span>
-                <span class="inv-hint">🔄 ПКМ — использовать</span>
+                <span class="inv-hint">Нажатие: осмотреть</span>
+                <span class="inv-hint">Правая кнопка: использовать</span>
             </div>
         `;
     }
@@ -52,7 +60,7 @@ class InventoryUI {
         if (items.length === 0) {
             grid.innerHTML = `
                 <div class="inventory-empty">
-                    <span class="empty-icon">📭</span>
+                    <img class="empty-icon terminal-icon" src="assets/icons/terminal/archive.png" alt="">
                     <p>Инвентарь пуст</p>
                     <p class="empty-hint">Осматривайте локации, чтобы найти предметы</p>
                 </div>
@@ -80,10 +88,12 @@ class InventoryUI {
         if (item.id === this._selectedItem) card.classList.add('card-selected');
 
         card.innerHTML = `
-            <span class="card-icon">${item.icon}</span>
-            <span class="card-name">${item.name}</span>
+            <img class="card-icon terminal-icon" src="assets/icons/terminal/${inventoryGlyph(item)}.png" alt="">
+            <span class="card-name"></span>
             ${item.isEvidence ? '<span class="card-badge">УЛИКА</span>' : ''}
         `;
+
+        card.querySelector('.card-name').textContent = item.name;
 
         // Левый клик — осмотреть
         card.addEventListener('click', () => {
@@ -153,7 +163,7 @@ class InventoryUI {
         const inspection = escape(details.text || item.description || 'Подробности ещё не установлены.');
 
         events.emit('modal:show', {
-            title: `${item.icon || '🔎'} ${item.name}`,
+            title: item.name,
             body: `
                 <article class="evidence-inspection ${item.isEvidence ? 'is-evidence' : ''}" aria-label="Осмотр предмета">
                     <header class="evidence-inspection-header">
@@ -161,7 +171,7 @@ class InventoryUI {
                         <span class="evidence-inspection-kind">${escape(evidenceKind)}</span>
                     </header>
                     <div class="evidence-inspection-sheet">
-                        <div class="evidence-inspection-mark" aria-hidden="true">${escape(item.icon || '📄')}</div>
+                        <div class="evidence-inspection-mark" aria-hidden="true"><img class="terminal-icon" src="assets/icons/terminal/${inventoryGlyph(item)}.png" alt=""></div>
                         <h3>${escape(item.name)}</h3>
                         ${item.id === 'bar_photo' ? this._renderBarPhotoStudy() : ''}
                         <p class="evidence-inspection-text">${inspection}</p>

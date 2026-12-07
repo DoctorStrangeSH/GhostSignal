@@ -96,6 +96,7 @@ registerData('npc', {
         role: "Фармацевт",
         description: "Пожилой мужчина в очках с толстыми линзами. Работает в аптеке 30 лет. Помнит каждую покупку.",
         icon: "👴",
+        portrait: "assets/art/portraits/mister-green.webp",
         mood: "cautious",
         psychology: {
             opennessThreshold: 60, pressureThreshold: 58, calmPressureLimit: 12,
@@ -158,6 +159,7 @@ registerData('npc', {
         role: "Инспектор городской инспекции труда",
         description: "Сдержанный муниципальный инспектор. Ведёт официальные проверки предприятий и хранит служебные записи о назначениях и отменах визитов.",
         icon: "🧑‍💼",
+        portrait: "assets/art/portraits/ilya-rudenko.webp",
         mood: "professional",
         psychology: {
             opennessThreshold: 52, pressureThreshold: 72, calmPressureLimit: 18,
@@ -184,6 +186,7 @@ registerData('npc', {
         role: "Кондуктор ночного трамвая №4",
         description: "Наблюдательный, но осторожный кондуктор. Помнит необычных пассажиров и ведёт аккуратные путевые записи.",
         icon: "🧑‍✈️",
+        portrait: "assets/art/portraits/pavel-sokolov.webp",
         mood: "wary",
         psychology: {
             opennessThreshold: 48, pressureThreshold: 58, calmPressureLimit: 14,
@@ -210,6 +213,7 @@ registerData('npc', {
         role: "Ночной сторож старой текстильной фабрики",
         description: "Немногословный сторож. Отвечает за ворота, пломбы и журнал ночных смен; не берётся судить о том, чего сам не видел.",
         icon: "🧓",
+        portrait: "assets/art/portraits/stepan-orlov.webp",
         mood: "wary",
         psychology: {
             opennessThreshold: 50, pressureThreshold: 60, calmPressureLimit: 15,
@@ -236,6 +240,7 @@ registerData('npc', {
         role: "Хозяйка ночной закусочной",
         description: "Практичная и наблюдательная хозяйка круглосуточной закусочной. Помнит постоянных клиентов, но осторожно относится к полиции и не любит, когда её предположения выдают за факты.",
         icon: "👩‍🍳",
+        portrait: "assets/art/portraits/eleanor-brooks.webp",
         mood: "guarded",
         psychology: {
             opennessThreshold: 54, pressureThreshold: 62, calmPressureLimit: 14,
@@ -262,6 +267,7 @@ registerData('npc', {
         role: "Оператор городской телефонной станции",
         description: "Опытная операторша ручного коммутатора. Точно различает обычные местные соединения и служебные междугородние запросы; не раскрывает личные сведения без основания.",
         icon: "👩‍💻",
+        portrait: "assets/art/portraits/martha-vale.webp",
         mood: "professional",
         psychology: {
             opennessThreshold: 56, pressureThreshold: 64, calmPressureLimit: 12,
@@ -288,6 +294,7 @@ registerData('npc', {
         role: "Техник городской телефонной сети",
         description: "Практичный мастер, отвечающий за кабельные колодцы и уличные аппараты. Точно знает границы своего участка и не делает выводов о чужих линиях.",
         icon: "👨‍🔧",
+        portrait: "assets/art/portraits/henry-clark.webp",
         mood: "professional",
         psychology: {
             opennessThreshold: 55, pressureThreshold: 63, calmPressureLimit: 13,
@@ -314,6 +321,7 @@ registerData('npc', {
         role: "Журналистка «Вечернего вестника»",
         description: "Острая на язык журналистка. Расследовала связи Кейна с криминалом. Может помочь — или помешать.",
         icon: "👩‍💼",
+        portrait: "assets/art/portraits/laura-lane.webp",
         mood: "ambitious",
         psychology: {
             opennessThreshold: 58, pressureThreshold: 62, calmPressureLimit: 15,

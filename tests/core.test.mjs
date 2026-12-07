@@ -866,19 +866,19 @@ test("AchievementScreen renders progress, hides secret requirements and filters 
     backHandler();
     assert.equal(returnedToMenu, true);
 
-    assert.match(container.innerHTML, /data-achievement-count>1<\/span> \/ 3/);
+    assert.match(container.innerHTML, /data-achievement-count>1<\/span> <small>из 3<\/small>/);
     assert.match(container.innerHTML, /33%/);
     assert.match(container.innerHTML, /Первое дело/);
-    assert.match(container.innerHTML, /СЕКРЕТНОЕ ДОСТИЖЕНИЕ/);
+    assert.match(container.innerHTML, /Секретное достижение/);
     assert.doesNotMatch(container.innerHTML, /Скрытая разгадка|Секретное условие/);
     assert.equal(typeof clickHandler, "function");
 
     clickHandler({ target: { closest: () => ({ dataset: { achievementFilter: "unlocked" } }) } });
     assert.match(container.innerHTML, /Первое дело/);
-    assert.doesNotMatch(container.innerHTML, /Опытный сыщик|СЕКРЕТНОЕ ДОСТИЖЕНИЕ/);
+    assert.doesNotMatch(container.innerHTML, /Опытный сыщик|Секретное достижение/);
 
     clickHandler({ target: { closest: () => ({ dataset: { achievementFilter: "secret" } }) } });
-    assert.match(container.innerHTML, /СЕКРЕТНОЕ ДОСТИЖЕНИЕ/);
+    assert.match(container.innerHTML, /Секретное достижение/);
     assert.doesNotMatch(container.innerHTML, /Первое дело/);
 });
 

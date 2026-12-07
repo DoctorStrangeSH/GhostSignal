@@ -20,33 +20,12 @@ class LoadingScreen {
         `;
         
         overlay.innerHTML = `
-            <div style="text-align: center;">
-                <pre style="color: var(--accent-green); font-size: 12px; line-height: 1; text-shadow: var(--text-glow);">
-   ██████╗ ██╗  ██╗ ██████╗ ███████╗████████╗
-  ██╔════╝ ██║  ██║██╔═══██╗██╔════╝╚══██╔══╝
-  ██║  ███╗███████║██║   ██║███████╗   ██║   
-  ██║   ██║██╔══██║██║   ██║╚════██║   ██║   
-  ╚██████╔╝██║  ██║╚██████╔╝███████║   ██║   
-   ╚═════╝ ╚═╝  ╚═╝ ╚═════╝ ╚══════╝   ╚═╝   
-                </pre>
-                <pre style="color: var(--accent-green); font-size: 10px; opacity: 0.8;">
-   ███████╗██╗ ██████╗ ███╗   ██╗ █████╗ ██╗     
-   ██╔════╝██║██╔════╝ ████╗  ██║██╔══██╗██║     
-   ███████╗██║██║  ███╗██╔██╗ ██║███████║██║     
-   ╚════██║██║██║   ██║██║╚██╗██║██╔══██║██║     
-   ███████║██║╚██████╔╝██║ ╚████║██║  ██║███████╗
-   ╚══════╝╚═╝ ╚═════╝ ╚═╝  ╚═══╝╚═╝  ╚═╝╚══════╝
-                </pre>
-            </div>
-            <div style="margin-top: 24px; color: var(--text-dim); font-size: 12px;">
-                <span id="loading-text">ИНИЦИАЛИЗАЦИЯ ТЕРМИНАЛА</span>
-                <span class="blinking-cursor" style="color: var(--accent-green);">_</span>
-            </div>
-            <div style="margin-top: 16px; width: 200px; height: 2px; background: var(--border-color);">
-                <div id="loading-bar" style="height: 100%; background: var(--accent-green); width: 0%; transition: width 0.3s;"></div>
-            </div>
+            <img class="boot-mark" src="assets/art/brand/signal-mark.png" width="192" height="192" alt="">
+            <strong class="boot-title">GHOST SIGNAL</strong>
+            <div class="boot-status" role="status"><span id="loading-text">Инициализация терминала</span></div>
+            <div class="boot-track" aria-hidden="true"><div id="loading-bar"></div></div>
         `;
-        
+
         document.body.appendChild(overlay);
         this.overlay = overlay;
         this.bar = overlay.querySelector('#loading-bar');
