@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const url = process.env.GHOST_SIGNAL_URL || 'http://127.0.0.1:4173';
+const output = process.env.GHOST_SIGNAL_SCREENSHOTS || 'artifacts/investigation-desk';
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch({ headless: true });
+async function dismissNarrative(page) {
+    for (let attempt = 0, quiet = 0; attempt < 80; attempt++) {
+        const close = page.locator('#universal-modal.show .btn-close');
+        const hangup = page.locator('#call-modal:not(.hidden) #btn-hangup');
+        if (await close.isVisible()) { await close.click(); quiet = 0; }
+        else if (await hangup.isVisible()) { await hangup.click(); quiet = 0; }
+        else if (++quiet >= 15) return;
+        await page.waitForTimeout(140);
+    }
+    throw new Error('The authored intro did not settle');
+}
+try {
+    for (const [width, height] of [[320,480], [390,844], [768,432], [1024,768], [1920,1080]]) {
+        const name = `${width}x${height}`;
+        const narrow = width <= 900;
+        const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', hasTouch: width < 500 });
+        try {
+            if (process.env.GS_BOOTSTRAP_DIR) {
+                for (const [file, type] of [['bootstrap.min.css','text/css'], ['bootstrap.bundle.min.js','application/javascript']]) {
+                    await context.route(new RegExp('/bootstrap@5[.]3[.]2/dist/.+/' + file.replaceAll('.', '[.]') + '$'), route =>
+                        route.fulfill({ path: join(process.env.GS_BOOTSTRAP_DIR, file), contentType: type }));
+                }
+                await context.route(url => ['fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com'].includes(url.hostname), route => route.abort());
+            }
+            // First-run onboarding is independent of the investigation scenarios below.
+            await context.addInitScript(() => localStorage.setItem('detective_archive_tutorial_completed', 'true'));
+            const page = await context.newPage();
+            page.setDefaultTimeout(7500);
+            const errors = [];
+            page.on('pageerror', err => errors.push(err.message));
+            await page.goto(url, { waitUntil: 'domcontentloaded' });
+            await page.locator('#loading-screen').waitFor({ state: 'detached' });
+            await page.locator('#btn-open-cases').click();
+            await page.locator('.case-btn[data-case-id=case-001]').click();
+            await page.locator('#universal-modal.show .btn-close').waitFor();
+            await dismissNarrative(page);
+            const scene = page.locator('#case-scene');
+            const notebook = page.locator('.sidebar-content');
+            const sceneTab = page.locator('#btn-case-scene');
+            const boardTab = page.locator('[data-tab=tab-board]');
+            const notesTab = page.locator('[data-tab=tab-notes]');
+            const assertFits = async () => {
+                const controls = await page.locator('.sidebar-tab:visible').evaluateAll(nodes => nodes.map(n => {
+                    const { x, right, height } = n.getBoundingClientRect();
+                    return { x, right, height, content: n.scrollWidth, width: n.clientWidth };
+                }));
+                assert.ok(controls.every(x => x.x >= 0 && x.right <= width + 1 && x.height >= 44 && x.content <= x.width + 1), name + ' tabs clipped: ' + JSON.stringify(controls));
+                assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, name + ' document overflow');
+            };
+            assert.equal(await scene.isVisible(), true);
+            assert.equal(await notebook.isVisible(), !narrow);
+            assert.equal(await sceneTab.isVisible(), narrow);
+            await assertFits();
+            await page.screenshot({path:join(output,`${name}-scene.png`)});
+            await boardTab.focus();
+            await page.keyboard.press('Enter');
+            await page.locator('#tab-board.active .board-canvas').waitFor();
+            assert.equal(await boardTab.getAttribute('aria-pressed'), 'true');
+            assert.equal(await scene.isVisible(), !narrow);
+            await assertFits();
+            await page.screenshot({path:join(output,`${name}-board.png`)});
+            if (narrow) {
+                await sceneTab.click();
+                assert.equal(await sceneTab.getAttribute('aria-pressed'), 'true');
+                assert.equal(await boardTab.getAttribute('aria-pressed'), 'false');
+                assert.equal(await scene.isVisible(), true);
+                assert.equal(await notebook.isVisible(), false);
+            }
+            await notesTab.click();
+            await page.getByText('Записная книжка', { exact: true }).waitFor();
+            await page.locator('[data-view=fragments]').click();
+            assert.equal(await page.locator('#notes-fragments-view').isVisible(), true);
+            await page.locator('#btn-map').click();
+            await page.locator('#screen-map.active .btn-back').click();
+            assert.equal(await scene.isVisible(), true);
+            assert.equal(await notebook.isVisible(), !narrow);
+            await page.locator('#btn-map').click();
+            await page.locator('[data-location=hotel_grand].map-marker').click();
+            await page.locator('.scene-location-hotel_grand').waitFor();
+            await dismissNarrative(page);
+            await page.screenshot({path:join(output,`${name}-hotel.png`)});
+            const clue = page.getByRole('button', { name: /Журнал регистрации/ });
+            await clue.focus();
+            await page.keyboard.press('Enter');
+            await page.locator('#universal-modal.show #modal-title').getByText(/Журнал регистрации/).waitFor();
+            await page.waitForFunction(() => window.app.inventory.hasItem('guest_book'));
+            await dismissNarrative(page);
+            // Exercise the ready state without changing the saved investigation or its evidence.
+            await page.evaluate(() => events.emit('case:ready_for_final', true));
+            const verdict = await page.locator('#btn-final-answer').boundingBox();
+            const sceneBounds = await scene.boundingBox();
+            assert.ok(verdict && sceneBounds && verdict.y + verdict.height <= height && sceneBounds.y + sceneBounds.height <= verdict.y + 1, name + ' accusation action overlays the scene');
+            assert.deepEqual(errors, [], name + ' browser errors');
+            console.log(name, 'scene, keyboard, board, notes, map travel, clue collection and accusation row PASS');
+        } finally { await context.close(); }
+    }
+} finally { await browser.close(); }

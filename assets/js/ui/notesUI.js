@@ -26,11 +26,11 @@ class NotesUI {
         
         // Группируем по типу
         const grouped = {
-            police_report: { title: '📋 Отчёты', notes: [] },
-            medical_report: { title: '🧪 Медицина', notes: [] },
-            personal_document: { title: '📔 Личное', notes: [] },
-            newspaper: { title: '📰 Газеты', notes: [] },
-            radio: { title: '📻 Радио', notes: [] }
+            police_report: { title: 'Отчёты', notes: [] },
+            medical_report: { title: 'Медицинские записи', notes: [] },
+            personal_document: { title: 'Личные документы', notes: [] },
+            newspaper: { title: 'Газеты', notes: [] },
+            radio: { title: 'Радиозаписи', notes: [] }
         };
         
         notes.forEach(note => {
@@ -41,13 +41,13 @@ class NotesUI {
         
         this.container.innerHTML = `
             <div class="notes-header">
-                <span class="notes-title">📝 ЗАМЕТКИ</span>
+                <span class="notes-title">Записная книжка</span>
                 <span class="notes-count">${notes.length} док.</span>
             </div>
             
             <div class="notes-tabs">
-                <button class="notes-tab active" data-view="documents">📄 ДОКУМЕНТЫ</button>
-                <button class="notes-tab" data-view="fragments">💬 ФРАГМЕНТЫ (${fragments.length})</button>
+                <button class="notes-tab active" data-view="documents">Документы</button>
+                <button class="notes-tab" data-view="fragments">Фрагменты (${fragments.length})</button>
             </div>
             
             <div class="notes-view" id="notes-documents-view">
@@ -73,12 +73,12 @@ class NotesUI {
                     <h4 class="notes-group-title">${group.title}</h4>
                     ${group.notes.map(note => `
                         <div class="notes-item" data-note-id="${note.id}">
-                            <span class="notes-item-icon">${note.icon}</span>
+                            <img class="terminal-icon" src="assets/icons/terminal/notes.png" alt="">
                             <div class="notes-item-info">
                                 <span class="notes-item-title">${note.title}</span>
                                 <span class="notes-item-meta">${note.author} · ${note.date}</span>
                             </div>
-                            <button class="notes-open-btn" data-note-id="${note.id}">📖</button>
+                            <button class="notes-open-btn" type="button" data-note-id="${note.id}">Читать</button>
                         </div>
                     `).join('')}
                 </div>
@@ -88,9 +88,9 @@ class NotesUI {
         if (html === '') {
             html = `
                 <div class="notes-empty">
-                    <span class="empty-icon">📭</span>
+                    <img class="notes-empty-mark" src="assets/icons/terminal/archive.png" alt="">
                     <p>Нет документов</p>
-                    <p class="empty-hint">Находите документы на локациях и у NPC</p>
+                    <p class="empty-hint">Документы можно найти при осмотре места или получить у свидетеля.</p>
                 </div>
             `;
         }
@@ -102,7 +102,7 @@ class NotesUI {
         if (fragments.length === 0) {
             return `
                 <div class="notes-empty">
-                    <span class="empty-icon">💬</span>
+                    <img class="notes-empty-mark" src="assets/icons/terminal/notes.png" alt="">
                     <p>Нет сохранённых фрагментов</p>
                     <p class="empty-hint">Выделяйте важный текст в документах, чтобы сохранить его здесь</p>
                 </div>
@@ -178,7 +178,7 @@ class NotesUI {
         
         if (!modalBody || !modalTitle || !modalFooter) return;
         
-        modalTitle.innerHTML = `${note.icon} ${note.title}`;
+        modalTitle.textContent = note.title;
         
         modalBody.innerHTML = `
             <div class="note-document">
@@ -191,13 +191,13 @@ class NotesUI {
                     ${note.content || note.transcript || ''}
                 </div>
                 <div class="note-hint">
-                    💡 Выделяйте важные фрагменты текста — они сохранятся в заметках
+                    Выделите важный текст и нажмите «Сохранить выделенное».
                 </div>
             </div>
         `;
         
         modalFooter.innerHTML = `
-            <button id="btn-save-fragment" class="terminal-btn">💾 СОХРАНИТЬ ВЫДЕЛЕННОЕ</button>
+            <button id="btn-save-fragment" class="terminal-btn">Сохранить выделенное</button>
             <button class="terminal-btn" data-bs-dismiss="modal">ЗАКРЫТЬ</button>
         `;
         

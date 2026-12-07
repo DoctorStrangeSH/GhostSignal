@@ -98,6 +98,8 @@ try {
         ['mobile', { width: 390, height: 844 }]
     ]) {
         const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+        // First-run onboarding is independent of the investigation scenarios below.
+        await context.addInitScript(() => localStorage.setItem('detective_archive_tutorial_completed', 'true'));
         const page = await context.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));

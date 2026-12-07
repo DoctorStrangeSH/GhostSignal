@@ -27,11 +27,15 @@ jobs:
           echo $! > /tmp/ghost-responsive-server.pid
       - name: Audit responsive layouts
         run: node scripts/responsive-smoke.mjs
+      - name: Audit the investigation desk
+        run: node scripts/investigation-desk-audit.mjs
       - name: Upload responsive screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ghost-signal-responsive-audit
-          path: artifacts/responsive-smoke/*.png
+          path: |
+            artifacts/responsive-smoke/*.png
+            artifacts/investigation-desk/*.png
           if-no-files-found: warn
           retention-days: 7
