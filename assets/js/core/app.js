@@ -223,7 +223,10 @@ class App {
         this.difficultySystem = new DifficultySystem();
         this.interrogationSystem = InterrogationSystem.fromJSON(this.progress.interrogationData);
         this.alternateEndings = new AlternateEndings();
-        this.deductionScreen = new DeductionScreen(this.inventory);
+        this.deductionScreen = new DeductionScreen(this.inventory, {
+            memory: this.npcMemoryService,
+            isCaseActive: id => this.caseManager?.currentCase?.id === id && this.caseManager.caseState === 'active'
+        });
 
         this.authManager = new AuthManager();
         this.cloudStorage = new CloudStorage(this.authManager);
@@ -231,7 +234,7 @@ class App {
         this.authUI = new AuthUI(this.authManager);
 
         this.detectiveThoughts = new DetectiveThoughts();
-        this.locationIntro = new LocationIntro();
+        this.locationIntro = new LocationIntro(() => this.caseManager?.currentCase, () => this.locationManager?.currentLocation);
         this.ambientSounds = new AmbientSounds();
 
         if (storage.hasSave() && this.caseController.canResume()) {

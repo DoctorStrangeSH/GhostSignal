@@ -1299,3 +1299,42 @@ test("required narrative modals ignore Escape and backdrop clicks while ordinary
     assert.equal((listeners.get("click") || []).includes(backdropGuard), false,
         "backdrop guard is removed on dispose without disturbing Bootstrap listeners");
 });
+
+test('inbound calls wait until a chain of modals is clear and cannot cross a case run', () => {
+    const calls = [];
+    const clock = [];
+    const bus = createEventBus();
+    const app = {
+        caseManager: { currentCase: { id: 'case-001' }, caseState: 'active' },
+        progress: { activeRunId: 'first-run' },
+        callInterface: { isCallActive: true }
+    };
+    const EventController = loadEventController({
+        getNPCById: id => ({ name: id }),
+        setTimeout(fn) { clock.push(fn); return clock.length; },
+        clearTimeout() {}
+    });
+    const ctrl = new EventController(app, bus);
+    ctrl.bound = true;
+    bus.on('npc:call', id => calls.push(id));
+    ctrl.modalIsHiding = true;
+    ctrl._enqueueIncomingCall({ npcId: 'sergeant' });
+    ctrl._enqueueIncomingCall({ npcId: 'sergeant' });
+    assert.equal(clock.length, 1);
+    clock[0]();
+    assert.deepEqual(calls, []);
+
+    ctrl.modalIsHiding = false;
+    assert.equal(ctrl._drainPresentations(), false, 'manual call still owns the screen');
+    app.callInterface.isCallActive = false;
+    ctrl.pendingModalData.push({ title: 'Queued evidence' });
+    ctrl._showModal = modal => calls.push(modal.title);
+    assert.equal(ctrl._drainPresentations(), true);
+    assert.deepEqual(calls, ['Queued evidence']);
+    ctrl._drainPresentations();
+    assert.deepEqual(calls, ['Queued evidence', 'sergeant']);
+    ctrl._enqueueIncomingCall({ npcId: 'sergeant' });
+    app.progress.activeRunId = 'second-run';
+    clock[1]();
+    assert.deepEqual(calls, ['Queued evidence', 'sergeant']);
+});

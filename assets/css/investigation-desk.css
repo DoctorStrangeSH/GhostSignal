@@ -114,3 +114,8 @@
 .case-notebook .notes-empty .empty-hint { color: var(--desk-label); }
 .case-notebook .notes-item-info { min-width: 0; overflow-wrap: anywhere; }
 .case-notebook .notes-open-btn { flex: 0 0 auto; min-height: 44px; font-size: .7rem; color: var(--desk-cream); }
+
+#deduction-unresolved { border: 1px solid #c09665; background: #422b23; color: #fff0cf; }
+#deduction-unresolved h4 { color: #ffe2aa; }
+#btn-deduction-finalize { background: #733f32; border-color: #dfab83; color: #fff2dd; }
+#btn-deduction-finalize:hover { background: #895342; }

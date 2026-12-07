@@ -29,6 +29,8 @@ jobs:
         run: node scripts/responsive-smoke.mjs
       - name: Audit the investigation desk
         run: node scripts/investigation-desk-audit.mjs
+      - name: Audit playtest regressions
+        run: node scripts/playtest-findings-audit.mjs
       - name: Upload responsive screenshots
         if: always()
         uses: actions/upload-artifact@v4

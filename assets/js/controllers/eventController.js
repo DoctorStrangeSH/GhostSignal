@@ -12,6 +12,7 @@ class EventController {
         this.bound = false;
         this.pageHideHandler = null;
         this.pendingModalData = [];
+        this.pendingIncomingCalls = [];
         this.modalReturnFocusElement = null;
         this.modalKeydownHandler = null;
         this.modalBackdropHandler = null;
@@ -117,11 +118,7 @@ class EventController {
                 this.activeModalData = null;
                 this.modalIsShowing = false;
                 this.modalIsHiding = false;
-                const next = this.pendingModalData.shift();
-                if (next) {
-                    this._showModal(next);
-                    return;
-                }
+                if (this._drainPresentations()) return;
 
                 // Restore keyboard focus only after the final modal in a queued
                 // narrative sequence has closed. Intermediate windows must not
@@ -189,7 +186,7 @@ class EventController {
         on('modal:show', (data) => {
             if (!this.modalElement && typeof document !== 'undefined') this.modalElement = document.getElementById('universal-modal');
             if (!this.modalElement) return;
-            if (this.modalElement.classList.contains('show') || this.modalIsShowing || this.modalIsHiding) {
+            if (this._modalBusy() || app.callInterface?.isCallActive) {
                 // Preserve every narrative event in arrival order. Replacing a
                 // single pending payload silently discarded earlier dialogue.
                 this.pendingModalData.push(data);
@@ -215,6 +212,7 @@ class EventController {
         on('case:load', (id) => app.loadCase(id));
 
         on('case:started', (data) => {
+            this._clearIncomingCalls();
             app.progress.dialogueData = null;
             app.dialogueEngine?.reset();
 
@@ -343,7 +341,10 @@ class EventController {
             app.evidenceChainSystem?.checkChains();
         });
 
-        on('case:ready_for_final', (r) => { const a = document.getElementById('final-answer-area'); if (a) r ? a.classList.remove('hidden') : a.classList.add('hidden'); });
+        on('case:ready_for_final', (ready) => {
+            if (typeof document === 'undefined') return;
+            document.getElementById('final-answer-area')?.classList[ready ? 'remove' : 'add']('hidden');
+        });
 
         on('deduction:attempted', () => {
             app.progressTracker?.addAttempt();
@@ -426,15 +427,18 @@ class EventController {
         // Возможные противоречия не раскрываются автоматически:
         // игрок должен найти их в журнале и подготовить предъявление.
         
-        on('npc:auto_trigger', (data) => {
-            events.emit('notification:show', { message: 'Входящий: ' + (getNPCById(data.npcId)?.name || 'Неизвестный'), type: 'system', duration: 4000 });
-            setTimeout(() => events.emit('npc:call', data.npcId), 1500);
-        });
+        on('npc:auto_trigger', (data) => this._enqueueIncomingCall(data));
 
         on('tts:speak', (d) => app.ttsEngine?.speak(d.text, { mood: d.mood || 'neutral' }));
         on('call:started', () => app.ttsEngine?.playDialTone());
         on('call:connected', () => app.ttsEngine?.playConnectSound());
-        on('call:ended', () => { app.ttsEngine?.stop(); app.ttsEngine?.playHangupSound(); });
+        on('call:ended', () => {
+            app.ttsEngine?.stop();
+            app.ttsEngine?.playHangupSound();
+            // The ending event is also emitted when a manual call is replaced.
+            // Wait for that synchronous replacement to finish before draining.
+            setTimeout(() => { if (this.bound) this._drainPresentations(); }, 0);
+        });
         on('minigame:start', (id) => app.minigameManager?.startGame(id));
         // MinigameBase emits reward events; bridge them into the same inventory
         // APIs used by scene interactions and dialogue rewards.
@@ -485,6 +489,8 @@ class EventController {
             app.progress.lastCompletedRunId = runId;
 
             if (app.caseManager) app.caseManager.caseState = 'solved';
+            this._clearIncomingCalls();
+            events.emit('case:ready_for_final', false);
             app.progress.activeCase = null;
             app.progress.activeRunId = null;
             app.progress.caseData = app.caseManager?.toJSON() || app.progress.caseData;
@@ -548,6 +554,8 @@ class EventController {
             // Finalize the run once. Otherwise reload exposes a dead Continue
             // action and repeated events can double-count failure penalties.
             if (app.caseManager) app.caseManager.caseState = 'failed';
+            this._clearIncomingCalls();
+            events.emit('case:ready_for_final', false);
             this._notifyPromiseChanges(app.npcMemoryService?.settlePromisesForCase(caseId, 'failed'));
             app.progress.activeCase = null;
             app.progress.caseData = app.caseManager?.toJSON?.() || app.progress.caseData;
@@ -637,6 +645,51 @@ class EventController {
         }, 30000));
     }
 
+    _modalBusy() {
+        return this.modalIsShowing || this.modalIsHiding || this.modalElement?.classList.contains('show');
+    }
+
+    _enqueueIncomingCall({ npcId } = {}) {
+        const { app } = this;
+        const caseId = app.caseManager?.currentCase?.id;
+        if (!this.bound || !npcId || !caseId || app.caseManager.caseState !== 'active') return;
+        const runId = app.progress?.activeRunId;
+        if (this.pendingIncomingCalls.some(call => call.npcId === npcId && call.runId === runId)) return;
+        const call = { npcId, caseId, runId, ready: false, timer: null };
+        this.pendingIncomingCalls.push(call);
+        call.timer = setTimeout(() => {
+            call.timer = null;
+            call.ready = true;
+            if (this.bound) this._drainPresentations();
+        }, 1500);
+    }
+
+    _clearIncomingCalls() {
+        this.pendingIncomingCalls.forEach(call => { if (call.timer != null) clearTimeout(call.timer); });
+        this.pendingIncomingCalls = [];
+    }
+
+    _drainPresentations() {
+        const { app } = this;
+        if (this._modalBusy() || app.callInterface?.isCallActive) return false;
+        const nextModal = this.pendingModalData.shift();
+        if (nextModal) {
+            this._showModal(nextModal);
+            return true;
+        }
+        while (this.pendingIncomingCalls[0]?.ready) {
+            const call = this.pendingIncomingCalls.shift();
+            if (app.caseManager?.caseState !== 'active' || app.caseManager.currentCase?.id !== call.caseId ||
+                app.progress?.activeRunId !== call.runId) continue;
+            const npc = getNPCById(call.npcId);
+            if (!npc) continue;
+            this.events.emit('notification:show', { message: 'Входящий: ' + npc.name, type: 'system', duration: 4000 });
+            this.events.emit('npc:call', call.npcId);
+            if (app.callInterface?.isCallActive) return true;
+        }
+        return false;
+    }
+
     _showModal(data) {
         const body = document.getElementById('modal-body');
         const title = document.getElementById('modal-title');
@@ -673,6 +726,7 @@ class EventController {
     }
 
     dispose() {
+        this._clearIncomingCalls();
         if (this.modalElement && this.modalShowHandler) {
             this.modalElement.removeEventListener('show.bs.modal', this.modalShowHandler);
         }

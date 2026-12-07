@@ -1,24 +1,12 @@
 class DeductionScreen {
-    constructor(inventory = null) {
+    constructor(inventory = null, { memory = null, isCaseActive = () => true } = {}) {
         this.inventory = inventory;
-        this._bindEvents();
-    }
-
-    _bindEvents() {
-        // Заменяем стандартный финальный ответ на дедуктивную цепочку
-        events.on('case:ready_for_final', (ready) => {
-            if (ready) {
-                const finalArea = document.getElementById('final-answer-area');
-                if (finalArea) {
-                    finalArea.classList.remove('hidden');
-                    finalArea.querySelector('.btn-final').textContent = '🔍 ДЕДУКЦИЯ';
-                }
-            }
-        });
+        this.memory = memory;
+        this.isCaseActive = isCaseActive;
     }
 
     show(caseData) {
-        if (!caseData?.finalQuestion) return;
+        if (!caseData?.finalQuestion || !this.isCaseActive(caseData.id)) return;
 
         const modalBody = document.getElementById('modal-body');
         const modalTitle = document.getElementById('modal-title');
@@ -70,19 +58,24 @@ class DeductionScreen {
                     </select>
                 </div>
 
-                <p class="deduction-hint">Это частная проверка гипотезы. Она не влияет на отношения с персонажами.</p>
+                <p class="deduction-hint">Проверка версии не завершает дело и не влияет на отношения с персонажами.</p>
                 <div id="deduction-feedback" class="hidden" role="status" aria-live="polite"></div>
             </div>
         `;
 
         modalFooter.innerHTML = `
-            <button id="btn-deduction-submit" class="terminal-btn">🔍 ПРОВЕРИТЬ ВЕРСИЮ</button>
-            <button class="terminal-btn" data-bs-dismiss="modal">ОТМЕНА</button>
+            <button id="btn-deduction-submit" type="button" class="terminal-btn">Проверить версию</button>
+            <button id="btn-deduction-finalize" type="button" class="terminal-btn hidden">Подтвердить и закрыть дело</button>
+            <button type="button" class="terminal-btn" data-bs-dismiss="modal">Вернуться к делу</button>
         `;
 
         const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('universal-modal'));
         modal.show();
 
+        modalBody.querySelectorAll('select').forEach(field => field.addEventListener('change', () => {
+            document.getElementById('btn-deduction-finalize')?.classList.add('hidden');
+            document.getElementById('deduction-feedback')?.classList.add('hidden');
+        }));
         document.getElementById('btn-deduction-submit')?.addEventListener('click', () => {
             const suspect = document.getElementById('ded-suspect')?.value;
             const motive = document.getElementById('ded-motive')?.value;
@@ -142,6 +135,9 @@ class DeductionScreen {
         if (!feedback) return;
 
         feedback.classList.remove('hidden');
+        const finalize = document.getElementById('btn-deduction-finalize');
+        finalize?.classList.add('hidden');
+        if (finalize) finalize.onclick = null;
 
         if (!result.proof.sufficient) {
             const requirements = caseData.proofRequirements || {};
@@ -161,20 +157,34 @@ class DeductionScreen {
                 </div>
             `;
         } else if (result.allCorrect) {
+            const count = this._unresolvedPromises(caseData).length;
             feedback.innerHTML = `
                 <div class="feedback feedback-success">
                     <h4>✅ ВСЁ ВЕРНО!</h4>
-                    <p>Подозреваемый: ✅</p>
-                    <p>Мотив: ✅</p>
-                    <p>Орудие: ✅</p>
-                    <p style="margin-top: 8px;">${caseData.finalQuestion.feedbackCorrect.text}</p>
+                    <p>Версия подтверждена. Дело ещё открыто: можно вернуться к расследованию.</p>
                 </div>
+                ${count ? `<div class="feedback feedback-warning deduction-unresolved" id="deduction-unresolved">
+                    <h4>Незавершённые обещания: ${count}</h4>
+                    <p>После закрытия дела выполнить эти обещания уже не получится. Проверьте раздел «Контакты» или завершите дело с последствиями.</p>
+                </div>` : ''}
             `;
-            document.getElementById('btn-deduction-submit').disabled = true;
-            setTimeout(() => {
+            if (!finalize) return;
+            finalize.classList.remove('hidden');
+            finalize.onclick = () => {
+                if (finalize.classList.contains('hidden') || finalize.disabled || !this.isCaseActive(caseData.id)) return;
+                const current = this._checkDeduction(caseData,
+                    document.getElementById('ded-suspect')?.value,
+                    document.getElementById('ded-motive')?.value,
+                    document.getElementById('ded-weapon')?.value);
+                // Evidence or pending promises may change while this screen is open.
+                if (!current.allCorrect || !current.proof.sufficient || this._unresolvedPromises(caseData).length !== count) {
+                    this._showDeductionResult(current, modal, caseData);
+                    return;
+                }
+                finalize.disabled = true;
                 modal.hide();
-                events.emit('case:solved', { caseId: caseData.id, ...caseData });
-            }, 3000);
+                events.emit('case:solved', { caseId: caseData.id });
+            };
         } else {
             feedback.innerHTML = `
                 <div class="feedback feedback-error">
@@ -199,4 +209,14 @@ class DeductionScreen {
             }, { once: true });
         }
     }
+
+    _unresolvedPromises(caseData) {
+        return [...new Set(caseData.npcs || [])].flatMap(id =>
+            (this.memory?.getPromises?.(id) || []).filter(promise =>
+                promise.status === 'pending' && promise.caseId === caseData.id &&
+                !(promise.fulfillment?.type === 'case_solved' && promise.fulfillment.caseId === caseData.id)
+            )
+        );
+    }
+
 }

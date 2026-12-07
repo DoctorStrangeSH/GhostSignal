@@ -509,6 +509,7 @@ try {
             });
             await partialPage.locator('#btn-deduction-submit').click();
             await partialPage.locator('#deduction-feedback').getByText('ВСЁ ВЕРНО', { exact: false }).waitFor();
+            await partialPage.locator('#btn-deduction-finalize').click();
             await partialPage.waitForFunction(() => window.app?.caseManager?.caseState === 'solved', null, { timeout: 10000 });
             const endingTrace = await partialPage.evaluate(() => window.__partialEndingTrace);
             if (endingTrace.ending?.endingId !== 'case-001-partial') {
@@ -595,6 +596,7 @@ try {
         await page.locator('#ded-weapon').selectOption('sedative');
         await page.locator('#btn-deduction-submit').click();
         await page.locator('#deduction-feedback').getByText('ВСЁ ВЕРНО', { exact: false }).waitFor();
+        await page.locator('#btn-deduction-finalize').click();
         await page.waitForFunction(() => window.app?.caseManager?.caseState === 'solved', { timeout: 15000 });
         await page.screenshot({ path: `${output}/${name}-case-one-perfect-ending.png`, fullPage: true });
         await waitForModalQueueToSettle(page);
@@ -1013,6 +1015,7 @@ try {
             await confessionPage.locator('#ded-weapon').selectOption('poison');
             await confessionPage.locator('#btn-deduction-submit').click();
             await confessionPage.locator('#deduction-feedback').getByText('ВСЁ ВЕРНО', { exact: false }).waitFor();
+            await confessionPage.locator('#btn-deduction-finalize').click();
             await confessionPage.locator('#universal-modal.show').getByText('ИДЕАЛЬНОЕ РАСКРЫТИЕ', {
                 exact: false
             }).waitFor({ timeout: 15000 });
@@ -1038,6 +1041,7 @@ try {
         await page.locator('#ded-weapon').selectOption('poison');
         await page.locator('#btn-deduction-submit').click();
         await page.locator('#deduction-feedback').getByText('ВСЁ ВЕРНО', { exact: false }).waitFor();
+        await page.locator('#btn-deduction-finalize').click();
         await page.waitForFunction(() =>
             window.app?.progress?.completedCases?.includes('case-002') ||
             window.app?.progress?.solvedCases?.includes('case-002') ||
