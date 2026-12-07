@@ -322,6 +322,13 @@ class App {
             <h4>🎮 Сложность</h4>
             <div class="difficulty-options">${Object.entries(diff.levels).map(([k,v]) => `<button class="terminal-btn diff-btn ${k===diff.currentDifficulty?'active':''}" data-diff="${k}">${v.icon} ${v.name}</button>`).join('')}</div>
             <p class="diff-desc">${cur.description}</p>
+            <hr><h4>Помощь в расследовании</h4>
+            <label class="investigation-leads-setting">
+                <input id="toggle-investigation-leads" type="checkbox" ${storage.get('investigation_leads', true) !== false ? 'checked' : ''} aria-describedby="investigation-leads-description">
+                <span>Зацепки на доске</span>
+            </label>
+            <p id="investigation-leads-description" class="diff-desc">По запросу покажет один шаг на основе найденных фактов. Можно отключить зацепки и список следственных задач. Улики, версии и ход дела не меняются.</p>
+            <p id="investigation-leads-status" class="diff-desc" role="status"></p>
             <hr><h4>📖 Обучение</h4><button id="btn-restart-tutorial" class="terminal-btn">🔄 ПРОЙТИ ЗАНОВО</button>
             <hr><h4>🔄 Сброс</h4><button id="btn-reset-case" class="terminal-btn" style="border-color:var(--accent-red-bright);">🗑️ ДЕЛО ЗАНОВО</button>
             <button id="btn-reset-all" class="terminal-btn" style="border-color:var(--accent-red-bright);">💀 СБРОСИТЬ ВСЁ</button>
@@ -329,6 +336,14 @@ class App {
         `;
         footer.innerHTML = '<button class="terminal-btn" data-bs-dismiss="modal">ЗАКРЫТЬ</button>';
         const modal = new bootstrap.Modal(document.getElementById('universal-modal')); modal.show();
+        body.querySelector('#toggle-investigation-leads')?.addEventListener('change', event => {
+            const checkbox = event.currentTarget;
+            const saved = storage.set('investigation_leads', checkbox.checked);
+            if (!saved) checkbox.checked = storage.get('investigation_leads', true) !== false;
+            const status = body.querySelector('#investigation-leads-status');
+            if (status) status.textContent = saved ? '' : 'Не удалось сохранить настройку.';
+            this.boardUI?.render();
+        });
         body.querySelectorAll('.diff-btn').forEach(b => b.addEventListener('click', () => { diff.setDifficulty(b.dataset.diff); modal.hide(); this._showOptionsMenu(); }));
         body.querySelector('#btn-restart-tutorial')?.addEventListener('click', () => { this.tutorialSystem.reset(); modal.hide(); setTimeout(() => this.tutorialSystem.start(), 500); });
         body.querySelector('#btn-reset-case')?.addEventListener('click', () => {

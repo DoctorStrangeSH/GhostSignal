@@ -274,6 +274,8 @@ class EventController {
             }
         });
 
+        on('options:open', () => app._showOptionsMenu());
+
         on('location:changed', (data) => {
             app.navigateTo('screen-case-active');
             app.sceneRenderer?.renderLocation(data.locationId);

@@ -164,3 +164,13 @@
 .board-link-form small, .board-link-hint { color: #c1ccc1; font-size: .7rem; margin: 0; }
 #board-clear-selection, #board-create-version { justify-self: start; min-height: 40px; }
 .board-canvas .board-slot.is-chosen-clue { border-color: #9de5dd; box-shadow: inset 0 0 0 2px #315751, 0 2px 9px #0006; }
+
+.board-header-actions { display: flex; flex-wrap: wrap; gap: .28rem; justify-content: flex-end; }
+.board-header-actions .terminal-btn { min-height: 36px; padding: .3rem .45rem; letter-spacing: 0; }
+.board-next-lead { margin: .55rem 0; border: 1px solid #7ea99b7d; background: #193132; border-radius: .4rem; color: #e6ecdf; }
+.board-next-lead summary { padding: .55rem .65rem; min-height: 44px; cursor: pointer; color: #dce9d5; font: 600 .8rem/1.45 var(--font-mono); }
+.board-next-lead summary .terminal-icon { width: 1rem; height: 1rem; margin-inline: .2rem; }
+.board-next-lead p { margin: 0; padding: .18rem .72rem .72rem; color: #dfe7df; line-height: 1.5; font-size: .79rem; overflow-wrap: anywhere; }
+.investigation-leads-setting { display: flex; align-items: center; gap: .65rem; width: fit-content; min-height: 44px; cursor: pointer; }
+.investigation-leads-setting input { width: 1.16rem; height: 1.16rem; accent-color: #9bd5c3; }
+#investigation-leads-status:empty { display: none; }

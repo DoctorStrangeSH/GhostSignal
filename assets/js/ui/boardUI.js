@@ -9,7 +9,8 @@ class BoardUI {
         this._draggedEvidence = null;
         this._selectedEvidenceId = null;
         this._chronologySelection = [];
-        this._expandedTools = new Set(['checklist', 'hypotheses']);
+        this._expandedTools = new Set(['hypotheses']);
+        this._leadRevealed = false;
         this._init();
     }
     
@@ -59,6 +60,13 @@ class BoardUI {
     
     render() {
         if (!this.container || !this.board) return;
+        if (this._leadCase !== this.board.caseId) {
+            this._leadCase = this.board.caseId;
+            this._leadRevealed = false;
+        }
+        const leadsEnabled = this.leadsEnabled();
+        if (!leadsEnabled) this._leadRevealed = false;
+        const checklist = leadsEnabled ? this._getInvestigationChecklist() : null;
         if (this._selectionCase !== this.board.caseId || !this._knownEvidence().includes(this._selectedEvidenceId)) {
             this._selectedEvidenceId = null;
         }
@@ -66,11 +74,15 @@ class BoardUI {
         this.container.innerHTML = `
             <div class="board-header">
                 <h3 class="board-title">Доска расследования</h3>
-                <button id="btn-board-reset" class="terminal-btn btn-sm" type="button">Сбросить</button>
+                <div class="board-header-actions">
+                    <button id="btn-board-options" class="terminal-btn btn-sm" type="button">Настройки</button>
+                    <button id="btn-board-reset" class="terminal-btn btn-sm" type="button">Сбросить</button>
+                </div>
             </div>
 
             <div class="board-layout-status" aria-live="polite">${this._renderLayoutStatus()}</div>
             
+            ${this._renderNextLead(checklist)}
             <section class="board-evidence-pool board-workbench" aria-labelledby="board-workbench-title">
                 <h4 id="board-workbench-title" tabindex="-1">Картотека улик</h4>
                 <p class="board-selection-help" id="board-selection-help" role="status" aria-live="polite"></p>
@@ -99,7 +111,7 @@ class BoardUI {
             <p class="board-connection-hint"><span class="board-legend-line" aria-hidden="true"></span> Красная нить показывает соседство карточек, а не доказанную связь. Проверяйте версии по показаниям и фактам.</p>
             
             <div class="board-tool-list" aria-label="Инструменты расследования">
-                ${this._renderTool('checklist', '📌 Следственные задачи', this._renderInvestigationChecklist())}
+                ${checklist ? this._renderTool('checklist', 'Следственные задачи', this._renderInvestigationChecklist(checklist)) : ''}
                 ${this._renderTool('hypotheses', '🧩 Гипотезы', this._renderHypotheses())}
                 ${this._renderTool('chronology', '🕰️ Хронология улик', this._renderChronology())}
                 ${this._renderTool('alibi', '📍 Проверка алиби', this._renderAlibiReconstruction())}
@@ -127,9 +139,13 @@ class BoardUI {
         return `<span>Размещено улик: ${filled} из ${this.board.slots.length}</span><span>Соседних пар: ${linked}</span>`;
     }
 
-    _renderInvestigationChecklist() {
-        if (!this.locationManager?.activeCaseData?.id) return '<p class="hypothesis-help">Выберите расследование, чтобы увидеть рабочие задачи.</p>';
-        const checklist = this.board?.getInvestigationChecklist({
+    leadsEnabled() {
+        return typeof storage === 'undefined' || storage.get('investigation_leads', true) !== false;
+    }
+
+    _getInvestigationChecklist() {
+        if (!this.locationManager?.activeCaseData?.id) return null;
+        return this.board?.getInvestigationChecklist({
             visitedLocationIds: this._knownAlibiLocations().map(loc => loc.id),
             evidenceIds: [...(this.inventory?.evidence || []), ...(this.board?.evidenceOnBoard || [])],
             statements: this.memoryService?.getStatements?.() || [],
@@ -139,6 +155,41 @@ class BoardUI {
             loraVerificationOutcome: this.relationshipService?.getInvestigationOutcome?.('journalist', 'lora-checks-thomas-accusation') || null,
             loraVerificationDiscussed: this.memoryService?.hasVisitedNode?.('journalist', 'dialogue-journalist', 'lora_checked_accusation') || false
         });
+    }
+
+    _pickNextLead(checklist) {
+        if (!checklist) return '';
+        const known = (checklist.nextActions || []).filter(lead => lead.status !== 'checked');
+        const possible = known.find(lead => lead.status === 'available') || known.find(lead => lead.status === 'pending');
+        if (possible?.text) return possible.text;
+
+        // Only suggest a next action based on facts the player already has.
+        const generic = {
+            evidence: 'Осмотрите предметы в уже доступном месте. Предмет с отметкой «Улика» попадёт в картотеку.',
+            locations: 'Проверьте карту: если открыто место, где вы ещё не были, осмотрите его.',
+            witnesses: 'Откройте «Контакты» и сверяйте рассказы доступных свидетелей.',
+            hypothesis: 'Запишите рабочую версию и отметьте, какая из найденных улик её поддерживает.'
+        };
+        const pending = ['evidence', 'locations', 'witnesses', 'hypothesis']
+            .find(id => checklist.tasks?.some(task => task.id === id && !task.done));
+        return generic[pending] || '';
+    }
+
+    _renderNextLead(checklist) {
+        const text = this._pickNextLead(checklist);
+        if (this._lastLeadText !== text) {
+            this._lastLeadText = text;
+            this._leadRevealed = false;
+        }
+        if (!text) return '';
+        return `<details id="board-next-lead" class="board-next-lead" ${this._leadRevealed ? 'open' : ''}>
+            <summary><img class="terminal-icon" src="assets/icons/terminal/hint.png" alt=""> <span>Подсказать следующий шаг</span></summary>
+            <p>${this._escapeHTML(text)}</p>
+        </details>`;
+    }
+
+    _renderInvestigationChecklist(checklist = this._getInvestigationChecklist()) {
+        if (!this.locationManager?.activeCaseData?.id) return '<p class="hypothesis-help">Выберите расследование, чтобы увидеть рабочие задачи.</p>';
         if (!checklist) return '';
         const leads = Array.isArray(checklist.nextActions) ? checklist.nextActions : [];
         const activeLeads = leads.filter(lead => lead.status !== 'checked');
@@ -200,6 +251,10 @@ class BoardUI {
     }
     
     _bindEvents() {
+        this.container.querySelector('#btn-board-options')?.addEventListener('click', () => events.emit('options:open'));
+        this.container.querySelector('#board-next-lead')?.addEventListener('toggle', event => {
+            if (event.currentTarget.isConnected) this._leadRevealed = event.currentTarget.open;
+        });
         this.container.querySelectorAll('.board-tool').forEach(tool => tool.addEventListener('toggle', () => {
             if (!this._expandedTools) this._expandedTools = new Set(['hypotheses']);
             if (tool.open) this._expandedTools.add(tool.dataset.tool);

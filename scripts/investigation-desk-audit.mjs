@@ -68,6 +68,22 @@ try {
             assert.equal(await scene.isVisible(), !narrow);
             await assertFits();
             await page.screenshot({path:join(output,`${name}-board.png`)});
+            const guide = page.locator('#board-next-lead');
+            await guide.waitFor();
+            assert.equal(await guide.locator('p').isVisible(), false, name + ' revealed an unsolicited lead');
+            if (width === 390 || width === 1920) {
+                await guide.locator('summary').click();
+                await guide.getByText(/Осмотрите предметы/).waitFor();
+                const settings = page.locator('#toggle-investigation-leads');
+                await page.locator('#btn-board-options').click();
+                await settings.waitFor();
+                assert.equal(await settings.isChecked(), true);
+                await settings.uncheck();
+                await page.locator('#universal-modal.show .btn-close').click();
+                await page.locator('#universal-modal').waitFor({ state: 'hidden' });
+                assert.equal(await guide.count(), 0, name + ' lead shown with setting off');
+                assert.equal(await page.locator('[data-tool=checklist]').count(), 0, name + ' checklist shown with setting off');
+            }
             if (narrow) {
                 await sceneTab.click();
                 assert.equal(await sceneTab.getAttribute('aria-pressed'), 'true');
@@ -129,6 +145,17 @@ try {
                 await boardTab.click();
                 await page.locator('#slot-1.slot-filled').getByText(/Журнал регистрации/).waitFor();
                 await link.waitFor();
+                assert.equal(await guide.count(), 0, name + ' disabled preference was lost on reload');
+                await page.locator('#btn-board-options').click();
+                const settings = page.locator('#toggle-investigation-leads');
+                assert.equal(await settings.isChecked(), false);
+                await settings.check();
+                await page.locator('#universal-modal.show .btn-close').click();
+                await page.locator('#universal-modal').waitFor({ state: 'hidden' });
+                await guide.waitFor();
+                assert.equal(await guide.locator('p').isVisible(), false);
+                await guide.locator('summary').click();
+                await guide.getByText(/Контакты/).waitFor();
             }
             if (narrow) await sceneTab.click();
             // Exercise the ready state without changing the saved investigation or its evidence.
@@ -137,7 +164,7 @@ try {
             const sceneBounds = await scene.boundingBox();
             assert.ok(verdict && sceneBounds && verdict.y + verdict.height <= height && sceneBounds.y + sceneBounds.height <= verdict.y + 1, name + ' accusation action overlays the scene');
             assert.deepEqual(errors, [], name + ' browser errors');
-            console.log(name, 'scene, keyboard, board, notes, map travel, clue placement, version link and accusation row PASS');
+            console.log(name, 'scene, keyboard, board, notes, map travel, clue placement, version link, optional leads and accusation row PASS');
         } finally { await context.close(); }
     }
 } finally { await browser.close(); }
